@@ -3,6 +3,7 @@ import { AlertTriangle, Inbox, Ban } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/Stat";
 import { RestaurantBadge } from "@/components/RestaurantBadge";
+import { OutdatedTag } from "@/components/OutdatedTag";
 import { cn, formatInt, formatNumber } from "@/lib/utils";
 
 import type { Dim, Order, SolveResult } from "./solver";
@@ -134,11 +135,14 @@ function OrderCard({ order, rank }: { order: Order; rank: number }) {
                 key={`${it.food_name}|${it.size ?? ""}`}
                 className="flex items-baseline justify-between gap-3 text-sm"
               >
-                <span className="min-w-0 truncate">
-                  <span className="font-bold">{it.food_name}</span>
-                  {it.size ? (
-                    <span className="text-xs text-muted-foreground"> · {it.size}</span>
-                  ) : null}
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="min-w-0 truncate">
+                    <span className="font-bold">{it.food_name}</span>
+                    {it.size ? (
+                      <span className="text-xs text-muted-foreground"> · {it.size}</span>
+                    ) : null}
+                  </span>
+                  {it.outdated ? <OutdatedTag /> : null}
                 </span>
                 <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
                   {formatInt(it.kcal)} kcal · {formatNumber(it.protein)} g P

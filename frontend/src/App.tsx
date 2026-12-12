@@ -39,8 +39,8 @@ export default function App() {
   });
 
   const totalCountQuery = useQuery({
-    queryKey: ["totalCount"],
-    queryFn: ({ signal }) => countAllFoods(signal),
+    queryKey: ["totalCount", filters.includeOutdated],
+    queryFn: ({ signal }) => countAllFoods(filters.includeOutdated, signal),
     staleTime: 5 * 60_000,
   });
 

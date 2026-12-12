@@ -143,12 +143,14 @@ def reconcile_kcal(
 
 def _portion_columns(table: Sequence[Sequence[Any]]) -> tuple[int, list[int]] | None:
     """Find the header row and the indices of its per-portion columns."""
+
+    def is_portion(cell: Any) -> bool:
+        s = str(cell).replace("\n", "").lower()
+        # Rotated header cells come out reversed ("/ajcrop noitrop" in KFC 11/2026).
+        return "porc" in s or "porc" in s[::-1]
+
     for i, row in enumerate(table[:8]):
-        cols = [
-            j
-            for j, cell in enumerate(row)
-            if cell and "porc" in str(cell).replace("\n", "").lower()
-        ]
+        cols = [j for j, cell in enumerate(row) if cell and is_portion(cell)]
         if len(cols) >= 4:
             return i, cols
     return None

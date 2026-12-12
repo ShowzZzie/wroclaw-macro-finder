@@ -10,6 +10,8 @@ export interface FoodSearchResult {
   fats: number;
   carbs: number;
   protein_per_100_kcal: number;
+  /** No longer in the chain's current nutrition source (likely off the menu). */
+  outdated: boolean;
 }
 
 export interface Restaurant {
@@ -31,6 +33,8 @@ export interface SearchParams {
   max_carbs?: number | null;
   restaurant_id?: number | null;
   low_kcal_included?: boolean;
+  /** Also return items dropped from the chain's current source. */
+  include_outdated?: boolean;
   sort_key?: SortKey;
   sort_dir?: SortDir;
 }
@@ -44,6 +48,8 @@ interface RawFood {
   protein: number;
   fats: number;
   carbs: number;
+  /** Absent in exports made before the flag existed. */
+  outdated?: boolean;
 }
 
 // ── Singleton data cache (stale-while-revalidate) ─────────────
@@ -114,6 +120,7 @@ export async function searchFoods(
   const carbsCap = params.max_carbs ?? Infinity;
   let filtered = foods.filter(
     (f) =>
+      (params.include_outdated || !f.outdated) &&
       f.kcal <= kcalCap &&
       f.protein >= params.min_protein &&
       f.protein <= proteinCap &&
@@ -148,6 +155,7 @@ export async function searchFoods(
 
   return filtered.map((f) => ({
     ...f,
+    outdated: f.outdated === true,
     protein_per_100_kcal: Math.round(proteinPer100(f.kcal, f.protein) * 100) / 100,
   }));
 }
@@ -157,9 +165,12 @@ function uniqueRestaurants(foods: RawFood[]): Restaurant[] {
   return names.map((name, i) => ({ id: i + 1, name }));
 }
 
-export async function countAllFoods(signal?: AbortSignal): Promise<number> {
+export async function countAllFoods(
+  includeOutdated: boolean,
+  signal?: AbortSignal,
+): Promise<number> {
   const foods = await loadFoods(signal);
-  return foods.length;
+  return includeOutdated ? foods.length : foods.filter((f) => !f.outdated).length;
 }
 
 export async function listRestaurants(

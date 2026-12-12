@@ -27,6 +27,7 @@ function item(
     category: opts.category ?? "main",
     variant_group: opts.variant_group ?? food_name.toLowerCase(),
     macro_suspect: opts.macro_suspect ?? false,
+    outdated: opts.outdated ?? false,
     ...opts,
   };
 }
@@ -114,6 +115,21 @@ describe("solveOrders", () => {
     for (const o of on.exact) {
       expect(o.items.some((i) => i.category !== "drink" && i.category !== "sauce")).toBe(true);
     }
+  });
+
+  it("leaves outdated items out unless asked", () => {
+    const foods = [...FOODS, item("B", "Promo Burger", 450, 45, { outdated: true })];
+    const base = C({
+      kcal: { min: 0, max: 2000 },
+      protein: { mode: "off", min: 0, max: 0 },
+      restaurant: "B",
+      perAnchor: 100,
+      limit: 1000,
+    });
+    const uses = (r: ReturnType<typeof solveOrders>) =>
+      [...r.exact, ...r.close].some((o) => o.items.some((i) => i.food_name === "Promo Burger"));
+    expect(uses(solveOrders(foods, base))).toBe(false);
+    expect(uses(solveOrders(foods, { ...base, includeOutdated: true }))).toBe(true);
   });
 
   it("does not combine a set meal with a main", () => {

@@ -82,27 +82,53 @@ def dedupe_luca_rows_in_sheet(rows: list[dict[str, str]]) -> list[dict[str, str]
             luca.append(r)
     if not luca:
         return rows
-    canon = dedupe_luca_food_rows([_dict_to_food_row(d) for d in luca])
-    luca_out = [
-        {k: str(v) if v is not None else "" for k, v in fr.model_dump().items()}
-        for fr in canon
-    ]
-    return rest + luca_out
+    # Only current rows are deduped; outdated ones pass through as they are.
+    current = [d for d in luca if not is_outdated(d)]
+    canon = dedupe_luca_food_rows([_dict_to_food_row(d) for d in current])
+    luca_out = [_food_row_to_dict(fr) for fr in canon]
+    return rest + luca_out + [d for d in luca if is_outdated(d)]
+
+
+def is_outdated(row: dict[str, str]) -> bool:
+    return (row.get("outdated") or "").strip() == "1"
+
+
+def _food_row_to_dict(fr: FoodRow, *, outdated: bool = False) -> dict[str, str]:
+    d = {k: str(v) if v is not None else "" for k, v in fr.model_dump().items()}
+    d["outdated"] = "1" if outdated else ""
+    return d
+
+
+def _row_key(name: str | None, size: str | None) -> tuple[str, str]:
+    return ((name or "").strip().casefold(), (size or "").strip().casefold())
 
 
 def merge_macro_rows(
     existing: list[dict[str, str]],
     incoming_by_restaurant: dict[str, list[FoodRow]],
 ) -> list[dict[str, str]]:
+    """Replace each touched chain's rows with this run's rows.
+
+    A touched chain's old row that this run no longer produces (same name and
+    size) is kept, flagged ``outdated``: the chain dropped it from its current
+    source, so it is most likely off the menu. The UI hides those by default.
+    Chains not in ``incoming_by_restaurant`` are left exactly as they were.
+    """
     touched = set(incoming_by_restaurant.keys())
-    kept = [r for r in existing if r.get("restaurant_name") not in touched]
-    out = list(kept)
+    out = [r for r in existing if r.get("restaurant_name") not in touched]
     for name in sorted(touched):
-        for fr in incoming_by_restaurant[name]:
-            row_dict = {
-                k: str(v) if v is not None else "" for k, v in fr.model_dump().items()
-            }
-            out.append(row_dict)
+        fresh = incoming_by_restaurant[name]
+        fresh_keys = {_row_key(fr.food_name, fr.size) for fr in fresh}
+        out.extend(_food_row_to_dict(fr) for fr in fresh)
+        seen = set(fresh_keys)
+        for r in existing:
+            if r.get("restaurant_name") != name:
+                continue
+            key = _row_key(r.get("food_name"), r.get("size"))
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({**r, "outdated": "1"})
     return dedupe_luca_rows_in_sheet(out)
 
 
@@ -286,15 +312,25 @@ def run(
         # Touched chains: drop their old CSV block, append only rows from this run.
         for chain in sorted(incoming.keys()):
             prev_n = sum(
-                1 for r in existing if (r.get("restaurant_name") or "") == chain
+                1
+                for r in existing
+                if (r.get("restaurant_name") or "") == chain and not is_outdated(r)
             )
             new_n = len(incoming[chain])
             net = new_n - prev_n
             print(
-                f"  merge replace: `{chain}` had {prev_n} row(s) in CSV "
+                f"  merge replace: `{chain}` had {prev_n} current row(s) in CSV "
                 f"→ writing {new_n} (net {net:+d})"
             )
         combined = merge_macro_rows(existing, incoming)
+        for chain in sorted(incoming.keys()):
+            gone = [
+                r
+                for r in combined
+                if r.get("restaurant_name") == chain and is_outdated(r)
+            ]
+            if gone:
+                print(f"  `{chain}`: {len(gone)} row(s) no longer in source → outdated")
         write_macros_csv(out_path, combined)
         n_rest = len(incoming)
         print(f"Updated {out_path} ({n_rest} chain(s) replaced, {total_new} foods).")
