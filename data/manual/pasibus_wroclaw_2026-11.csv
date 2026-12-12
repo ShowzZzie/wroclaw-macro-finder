@@ -1,0 +1,104 @@
+restaurant_name,food_name,size,kcal,protein,fats,carbs
+Pasibus,Awokadus,312 g,874.0,39.0,59.0,46.0
+Pasibus,Bebek,297 g,779.0,39.0,47.0,49.0
+Pasibus,Gonzales,305 g,823.0,37.0,49.0,57.0
+Pasibus,Standard,332 g,770.0,37.0,49.0,46.0
+Pasibus,Włoski Pastuch,275 g,825.0,42.0,54.0,43.0
+Pasibus,Chesse Boss,437 g,1356.0,65.0,92.0,66.0
+Pasibus,Klasyk,249 g,576.0,36.0,26.0,50.0
+Pasibus,Ave Cezar Chicken,291 g,985.0,33.0,69.0,58.0
+Pasibus,Barney Chicken,277 g,825.0,33.0,56.0,54.0
+Pasibus,Sunset Chicken,287 g,809.0,27.0,53.0,56.0
+Pasibus,Original Chicken,264 g,601.0,27.0,30.0,57.0
+Pasibus,Honey Czikson,187 g,509.0,19.0,29.0,36.0
+Pasibus,BBQ Czikson,173 g,416.0,19.0,21.0,38.0
+Pasibus,Ave Cezar Chicken (podwójny),399 g,1185.0,53.0,79.0,65.0
+Pasibus,Barney Chicken (podwójny),385 g,1025.0,53.0,66.0,61.0
+Pasibus,Sunset Chicken (podwójny),395 g,1009.0,47.0,63.0,63.0
+Pasibus,Original Chicken (podwójny),372 g,801.0,47.0,40.0,64.0
+Pasibus,Wege Burger,359 g,680.0,20.0,34.0,73.0
+Pasibus,Cheese Boss Wege,315 g,943.0,28.0,74.0,39.0
+Pasibus,Wegson,229 g,441.0,13.0,23.0,45.0
+Pasibus,Smashyk BBQ,156 g,337.0,15.0,13.0,40.0
+Pasibus,Smashyk Original,156 g,393.0,16.0,22.0,32.0
+Pasibus,Smashyk Jalapeno,141 g,433.0,15.0,12.0,29.0
+Pasibus,Smashyk Czipotle,146 g,450.0,16.0,29.0,31.0
+Pasibus,Double Smash BBQ,242 g,559.0,29.0,24.0,58.0
+Pasibus,Double Smash Original,262 g,641.0,29.0,36.0,49.0
+Pasibus,Double Smash Jalapeno,227 g,690.0,29.0,23.0,44.0
+Pasibus,Double Smash Czipotle,232 g,703.0,29.0,45.0,45.0
+Pasibus,Triple Smash BBQ,295 g,680.0,40.0,32.0,58.0
+Pasibus,Triple Smash Original,315 g,762.0,41.0,45.0,49.0
+Pasibus,Triple Smash Jalapeno,280 g,813.0,40.0,31.0,44.0
+Pasibus,Triple Smash Czipotle,285 g,825.0,40.0,53.0,46.0
+Pasibus,Cziken Mixer Bacon,385 g,1134.0,46.0,62.0,93.0
+Pasibus,Cziken Mixer Buffalo,385 g,1116.0,45.0,61.0,84.0
+Pasibus,Strips Box,376 g,1037.0,47.0,59.0,75.0
+Pasibus,Pops Box,360 g,1123.0,43.0,63.0,92.0
+Pasibus,Cziken Fries Box,536 g,1556.0,77.0,89.0,106.0
+Pasibus,Full Cziken Box,524 g,1492.0,101.0,88.0,64.0
+Pasibus,Gonzo Włap,205 g,491.0,22.0,15.0,49.0
+Pasibus,Standard Włap,217 g,462.0,22.0,26.0,35.0
+Pasibus,Cziss,122 g,342.0,13.0,20.0,27.0
+Pasibus,Cziks,136 g,375.0,13.0,23.0,28.0
+Pasibus,Czizer,114 g,427.0,13.0,28.0,31.0
+Pasibus,Właps,125 g,287.0,12.0,15.0,26.0
+Pasibus,Sałatka Cezar,305 g,658.0,34.0,50.0,19.0
+Pasibus,Czeko Pączki,81 g,316.0,5.0,13.0,45.0
+Pasibus,Viva Panna Cotta,170 g,296.0,6.0,16.0,32.0
+Pasibus,Małe Frytki,80 g,238.0,2.0,13.0,27.0
+Pasibus,Średnie Frytki,120 g,356.0,4.0,19.0,40.0
+Pasibus,Duże Frytki,175 g,519.0,5.0,28.0,59.0
+Pasibus,Bataty,140 g,439.0,3.0,28.0,39.0
+Pasibus,Nachosy,80 g,397.0,5.0,20.0,45.0
+Pasibus,Smażone Kulki ostre 4 szt.,85 g,259.0,16.0,17.0,8.0
+Pasibus,Smażone Kulki serowe 4 szt.,85 g,280.0,18.0,21.0,8.0
+Pasibus,Popsy 3 szt.,60 g,169.0,10.0,10.0,10.0
+Pasibus,Dip różowy,25 g,93.0,0.0,8.0,5.0
+Pasibus,Sos różowy (stosowany w burgerze),40 g,185.0,0.0,20.0,1.0
+Pasibus,Sos biały,35 g,207.0,1.0,22.0,2.0
+Pasibus,Sos original,35 g,125.0,1.0,12.0,4.0
+Pasibus,Sos BBQ,35 g,55.0,0.0,0.0,13.0
+Pasibus,Majo jalapeno,35 g,179.0,0.0,19.0,0.0
+Pasibus,Majo chili limonka,35 g,198.0,0.0,20.0,5.0
+Pasibus,Autorski sos cezar,35 g,175.0,2.0,18.0,1.0
+Pasibus,Sos musztardowo-miodowy,35 g,201.0,1.0,19.0,6.0
+Pasibus,Majo-chipotle,35 g,165.0,0.0,18.0,1.0
+Pasibus,Extra grillowany boczek,12 g,79.0,6.0,6.0,0.0
+Pasibus,Extra cheddar,12 g,37.0,2.0,3.0,0.0
+Pasibus,Extra wołowina,110 g,251.0,27.0,16.0,0.0
+Pasibus,Extra kura,108 g,200.0,20.0,10.0,7.0
+Pasibus,Extra kotlet wege,130 g,227.0,11.0,11.0,20.0
+Pasibus,Extra seruś,120 g,482.0,26.0,32.0,20.0
+Pasibus,Bułka z sezamem,72 g,241.0,7.0,7.0,37.0
+Pasibus,Bułka maślana,70 g,239.0,6.0,6.0,41.0
+Pasibus,Bułka maślana mała,47 g,155.0,4.0,4.0,30.0
+Pasibus,Brioszka maślana,45 g,155.0,4.0,4.0,26.0
+Pasibus,Ice Tea Duża,500 ml,90.0,0.0,0.0,20.0
+Pasibus,Ice Tea Średnia,400 ml,71.0,0.0,0.0,17.0
+Pasibus,Ice Tea Regular,250 ml,45.0,0.0,0.0,11.0
+Pasibus,Lemoniada Duża,500 ml,195.0,0.0,0.0,50.0
+Pasibus,Lemoniada Średnia,400 ml,156.0,0.0,0.0,38.0
+Pasibus,Lemoniada Regular,250 ml,98.0,0.0,0.0,25.0
+Pasibus,Lemoniada Mango Duża,500 ml,236.0,1.0,1.0,57.0
+Pasibus,Lemoniada Mango Średnia,400 ml,185.0,1.0,0.0,45.0
+Pasibus,Lemoniada Mango Regular,250 ml,115.0,0.0,0.0,28.0
+Pasibus,Bubble Lemo Marakuja,400 ml,360.0,0.0,0.0,43.0
+Pasibus,Bubble Tea Marakuja,400 ml,284.0,0.0,0.0,26.0
+Pasibus,Coca Cola Mała,300 ml,126.0,0.0,0.0,32.0
+Pasibus,Coca Cola Średnia,400 ml,168.0,0.0,0.0,42.0
+Pasibus,Coca Cola Duża,500 ml,210.0,0.0,0.0,53.0
+Pasibus,Sprite Mały,300 ml,27.0,0.0,0.0,6.0
+Pasibus,Sprite Średni,400 ml,36.0,0.0,0.0,8.0
+Pasibus,Sprite Duży,500 ml,45.0,0.0,0.0,10.0
+Pasibus,Fanta Mała,300 ml,126.0,0.0,0.0,31.0
+Pasibus,Fanta Średnia,400 ml,168.0,0.0,0.0,41.0
+Pasibus,Fanta Duża,500 ml,210.0,0.0,0.0,52.0
+Pasibus,Americano,290 ml,3.0,1.0,0.0,0.0
+Pasibus,Americano White,290 ml,91.0,5.0,5.0,7.0
+Pasibus,Cappuccino,290 ml,133.0,7.0,7.0,10.0
+Pasibus,Espresso,50 ml,1.0,0.0,0.0,0.0
+Pasibus,Flat White,300 ml,109.0,6.0,6.0,8.0
+Pasibus,Latte,300 ml,156.0,8.0,8.0,12.0
+Pasibus,Ice Latte,200 ml,91.0,5.0,5.0,7.0
+Pasibus,Ice Latte Caramel,200 ml,119.0,5.0,5.0,14.0

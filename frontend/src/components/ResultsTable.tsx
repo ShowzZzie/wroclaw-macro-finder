@@ -4,13 +4,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/Stat";
 import { RestaurantBadge } from "@/components/RestaurantBadge";
 import { formatInt, formatNumber } from "@/lib/utils";
-import type { FoodSearchResult } from "@/api/client";
+import type { FoodSearchResult, SortDir, SortKey } from "@/api/client";
 
 interface ResultsTableProps {
   rows: FoodSearchResult[] | undefined;
   isLoading: boolean;
   isFetching: boolean;
   error: Error | null;
+  sortKey: SortKey;
+  sortDir: SortDir;
 }
 
 export function ResultsTable({
@@ -18,7 +20,11 @@ export function ResultsTable({
   isLoading,
   isFetching,
   error,
+  sortKey,
+  sortDir,
 }: ResultsTableProps) {
+  const sortedBy = (key: SortKey) => (key === sortKey ? sortDir : undefined);
+
   if (error) {
     return (
       <EmptyState
@@ -38,7 +44,7 @@ export function ResultsTable({
       <EmptyState
         icon={<Inbox className="h-5 w-5 text-muted-foreground" />}
         title="No items match"
-        description="Try loosening your filters — drag a slider to 0 to turn it off, or include add-ons."
+        description="Loosen a filter to see more: raise the kcal cap, widen a macro range, or include add-ons."
       />
     );
   }
@@ -86,12 +92,14 @@ export function ResultsTable({
               <div className="flex items-stretch">
                 <Stat
                   label="Kcal"
+                  sorted={sortedBy("kcal")}
                   value={formatInt(row.kcal)}
                   tone="neutral"
                   title={`${row.kcal} kcal`}
                 />
                 <Stat
                   label="Protein"
+                  sorted={sortedBy("protein")}
                   value={formatNumber(row.protein)}
                   unit="g"
                   tone="protein"
@@ -99,6 +107,7 @@ export function ResultsTable({
                 />
                 <Stat
                   label="Fats"
+                  sorted={sortedBy("fats")}
                   value={formatNumber(row.fats)}
                   unit="g"
                   tone="fats"
@@ -106,6 +115,7 @@ export function ResultsTable({
                 />
                 <Stat
                   label="Carbs"
+                  sorted={sortedBy("carbs")}
                   value={formatNumber(row.carbs)}
                   unit="g"
                   tone="carbs"
@@ -113,6 +123,7 @@ export function ResultsTable({
                 />
                 <Stat
                   label="P/100"
+                  sorted={sortedBy("protein_ratio")}
                   value={formatNumber(row.protein_per_100_kcal)}
                   tone="primary"
                   size="lg"

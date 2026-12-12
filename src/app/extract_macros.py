@@ -29,6 +29,7 @@ from app.macro_extract.image_pipeline import (
     extract_shrimp_house_from_page,
 )
 from app.macro_extract.pdf_local import pdf_bytes_to_food_rows
+from app.macro_extract.pdf_tables import reconcile_kcal
 from app.macro_schema import MACRO_CSV_FIELDS, FoodRow, RestaurantExtraction
 
 root = Path(__file__).resolve().parents[2]
@@ -119,10 +120,49 @@ def _pizzatopia_rows() -> list[FoodRow]:
     ]
 
 
+# Scanned / outlined-text PDFs with no text layer: rows were transcribed by hand from
+# the PDF named in data/sources.csv. Bump the file when the chain publishes a new sheet.
+MANUAL_TRANSCRIPTIONS: dict[str, Path] = {
+    "Pasibus": root / "data" / "manual" / "pasibus_wroclaw_2026-11.csv",
+    "Salad Story": root / "data" / "manual" / "salad_story_2026-09-07.csv",
+}
+
+
+# Chains whose source publishes only kcal + carbs; protein/fat are stored as 0,
+# so the kcal-vs-macros check cannot apply to them.
+KCAL_CARBS_ONLY = {"Pan Precel"}
+
+
+def validate_rows(chain: str, rows: Sequence[FoodRow]) -> list[FoodRow]:
+    """Drop rows whose macros contradict their kcal (see ``reconcile_kcal``).
+
+    Applied to every chain's rows, whatever the extractor, so OCR slips and
+    inconsistent source sheets never reach macros.csv. Each drop is printed.
+    """
+    if chain in KCAL_CARBS_ONLY:
+        return list(rows)
+    kept: list[FoodRow] = []
+    for r in rows:
+        label = f"{r.food_name} {r.size or ''}".strip()
+        kcal = reconcile_kcal(r.kcal, r.protein, r.fats, r.carbs, label=label)
+        if kcal is not None:
+            kept.append(r if kcal == r.kcal else r.model_copy(update={"kcal": kcal}))
+    return kept
+
+
+def load_manual_rows(path: Path) -> list[FoodRow]:
+    """Load a hand transcription (validated later, in ``run``)."""
+    return [_dict_to_food_row(d) for d in load_macros_csv(path)]
+
+
 def extract_without_openai(row: dict[str, str]) -> list[FoodRow]:
     name = row["Name"]
     fmt = (row.get("Macro table format") or "").strip().lower()
     link = (row.get("Macro table link") or "").strip()
+
+    manual = MANUAL_TRANSCRIPTIONS.get(name)
+    if manual is not None and manual.is_file():
+        return load_manual_rows(manual)
 
     if name == "Pizzatopia":
         return _pizzatopia_rows()
@@ -147,6 +187,15 @@ def extract_without_openai(row: dict[str, str]) -> list[FoodRow]:
             return []
     if name == "McDonald's":
         mcd_pdf = root / "data" / "mcd.pdf"
+        if link:
+            try:
+                raw = fetch_bytes(link)
+                if raw[:4] == b"%PDF":
+                    rows = pdf_bytes_to_food_rows(raw, restaurant_name=name)
+                    if rows:
+                        return rows
+            except Exception as e:
+                print(f"McDonald's: live PDF fetch failed ({e}); trying data/mcd.pdf")
         if mcd_pdf.is_file():
             raw = mcd_pdf.read_bytes()
             rows = pdf_bytes_to_food_rows(raw, restaurant_name=name)
@@ -224,6 +273,7 @@ def run(
         except Exception as e:
             print(f"  fail: {e}")
             foods = []
+        foods = validate_rows(name, foods)
         if foods:
             incoming[name] = foods
             print(f"  -> ok: {len(foods)} foods for {name}")
