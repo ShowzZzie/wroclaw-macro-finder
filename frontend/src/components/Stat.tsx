@@ -1,5 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ReactNode } from "react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -49,6 +50,8 @@ interface StatProps extends VariantProps<typeof tile> {
   icon?: ReactNode;
   className?: string;
   title?: string;
+  /** Set on the tile whose metric the list is sorted by. */
+  sorted?: "asc" | "desc";
 }
 
 export function Stat({
@@ -60,19 +63,42 @@ export function Stat({
   icon,
   className,
   title,
+  sorted,
 }: StatProps) {
   const toneKey = tone ?? "neutral";
+  const SortIcon = sorted === "asc" ? ArrowUp : ArrowDown;
   return (
-    <div className={cn(tile({ tone, size }), className)} title={title}>
+    <div
+      className={cn(
+        tile({ tone, size }),
+        // A bar along the bottom ties the tile to the active sort.
+        sorted && "shadow-[inset_0_-3px_0_0_currentColor]",
+        className,
+      )}
+      title={title}
+    >
       <span className={cn("flex items-baseline gap-0.5", valueColor[toneKey])}>
         <span className={valueText({ size })}>{value}</span>
         {unit ? (
           <span className="text-[9px] font-bold opacity-70">{unit}</span>
         ) : null}
       </span>
-      <span className="text-[7px] font-bold uppercase tracking-widest opacity-60 md:text-[8px]">
+      <span
+        className={cn(
+          "flex items-center gap-px text-[7px] font-bold uppercase tracking-widest md:text-[8px]",
+          sorted ? "opacity-100" : "opacity-60",
+        )}
+      >
         {icon}
         {label}
+        {sorted ? (
+          <>
+            <SortIcon className="h-2 w-2 md:h-2.5 md:w-2.5" strokeWidth={3} aria-hidden />
+            <span className="sr-only">
+              {sorted === "asc" ? "(sorted low to high)" : "(sorted high to low)"}
+            </span>
+          </>
+        ) : null}
       </span>
     </div>
   );

@@ -6,6 +6,7 @@ import { searchFoods, countAllFoods } from "@/api/client";
 import {
   DEFAULT_FILTERS,
   Filters,
+  toSearchParams,
   type FilterValues,
 } from "@/components/Filters";
 import { ResultsTable } from "@/components/ResultsTable";
@@ -16,31 +17,24 @@ import { formatInt } from "@/lib/utils";
 export default function App() {
   const [filters, setFilters] = useState<FilterValues>(DEFAULT_FILTERS);
 
-  const debouncedKcal = useDebouncedValue(filters.maxKcal, 250);
-  const debouncedProtein = useDebouncedValue(filters.minProtein, 250);
+  // Slider-driven numbers are debounced; everything else applies at once.
+  const { maxKcal, minProtein, maxProtein, minFats, maxFats, minCarbs, maxCarbs } =
+    filters;
+  const numeric = useMemo(
+    () => ({ maxKcal, minProtein, maxProtein, minFats, maxFats, minCarbs, maxCarbs }),
+    [maxKcal, minProtein, maxProtein, minFats, maxFats, minCarbs, maxCarbs],
+  );
+  const debouncedNumeric = useDebouncedValue(numeric, 250);
 
   const effectiveFilters = useMemo(
-    () => ({
-      ...filters,
-      maxKcal: debouncedKcal,
-      minProtein: debouncedProtein,
-    }),
-    [filters, debouncedKcal, debouncedProtein],
+    () => ({ ...filters, ...debouncedNumeric }),
+    [filters, debouncedNumeric],
   );
 
   const search = useQuery({
     queryKey: ["search", effectiveFilters],
     queryFn: ({ signal }) =>
-      searchFoods(
-        {
-          max_kcal: effectiveFilters.maxKcal,
-          min_protein: effectiveFilters.minProtein,
-          restaurant_id: effectiveFilters.restaurantId,
-          low_kcal_included: effectiveFilters.lowKcalIncluded,
-          sort_by: effectiveFilters.sortBy,
-        },
-        signal,
-      ),
+      searchFoods(toSearchParams(effectiveFilters), signal),
     placeholderData: (prev) => prev,
   });
 
@@ -124,6 +118,8 @@ export default function App() {
             isLoading={search.isLoading}
             isFetching={search.isFetching}
             error={search.error as Error | null}
+            sortKey={effectiveFilters.sortKey}
+            sortDir={effectiveFilters.sortDir}
           />
         </section>
 

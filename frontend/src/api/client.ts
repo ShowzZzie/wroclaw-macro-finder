@@ -1,8 +1,5 @@
-export type SortBy =
-  | "protein_ratio_desc"
-  | "protein_desc"
-  | "kcal_asc"
-  | "kcal_desc";
+export type SortKey = "protein_ratio" | "protein" | "fats" | "carbs" | "kcal";
+export type SortDir = "asc" | "desc";
 
 export interface FoodSearchResult {
   restaurant_name: string;
@@ -21,11 +18,21 @@ export interface Restaurant {
 }
 
 export interface SearchParams {
+  /** 0 = no cap */
   max_kcal: number;
   min_protein: number;
+  /** null = no cap */
+  max_protein?: number | null;
+  min_fats?: number;
+  /** null = no cap */
+  max_fats?: number | null;
+  min_carbs?: number;
+  /** null = no cap */
+  max_carbs?: number | null;
   restaurant_id?: number | null;
   low_kcal_included?: boolean;
-  sort_by?: SortBy;
+  sort_key?: SortKey;
+  sort_dir?: SortDir;
 }
 
 // ── Raw shape coming from the static JSON ──────────────────────
@@ -97,10 +104,23 @@ export async function searchFoods(
 ): Promise<FoodSearchResult[]> {
   const foods = await loadFoods(signal);
 
-  // Filter — 0 means "off" for the kcal cap (protein >= 0 is naturally a no-op)
+  // Filter — 0 means "off" for the kcal cap, null means "off" for the
+  // protein/fat/carb caps; lower bounds of 0 are naturally a no-op.
   const kcalCap = params.max_kcal > 0 ? params.max_kcal : Infinity;
+  const proteinCap = params.max_protein ?? Infinity;
+  const fatsFloor = params.min_fats ?? 0;
+  const fatsCap = params.max_fats ?? Infinity;
+  const carbsFloor = params.min_carbs ?? 0;
+  const carbsCap = params.max_carbs ?? Infinity;
   let filtered = foods.filter(
-    (f) => f.kcal <= kcalCap && f.protein >= params.min_protein,
+    (f) =>
+      f.kcal <= kcalCap &&
+      f.protein >= params.min_protein &&
+      f.protein <= proteinCap &&
+      f.fats >= fatsFloor &&
+      f.fats <= fatsCap &&
+      f.carbs >= carbsFloor &&
+      f.carbs <= carbsCap,
   );
 
   if (!params.low_kcal_included) {
@@ -118,24 +138,13 @@ export async function searchFoods(
   }
 
   // Sort
-  const sortBy = params.sort_by ?? "protein_ratio_desc";
-  switch (sortBy) {
-    case "protein_desc":
-      filtered.sort((a, b) => b.protein - a.protein);
-      break;
-    case "kcal_asc":
-      filtered.sort((a, b) => a.kcal - b.kcal);
-      break;
-    case "kcal_desc":
-      filtered.sort((a, b) => b.kcal - a.kcal);
-      break;
-    default: // protein_ratio_desc
-      filtered.sort(
-        (a, b) =>
-          proteinPer100(b.kcal, b.protein) -
-          proteinPer100(a.kcal, a.protein),
-      );
-  }
+  const key = params.sort_key ?? "protein_ratio";
+  const sign = (params.sort_dir ?? "desc") === "asc" ? 1 : -1;
+  const metric: (f: RawFood) => number =
+    key === "protein_ratio"
+      ? (f) => proteinPer100(f.kcal, f.protein)
+      : (f) => f[key];
+  filtered.sort((a, b) => sign * (metric(a) - metric(b)));
 
   return filtered.map((f) => ({
     ...f,

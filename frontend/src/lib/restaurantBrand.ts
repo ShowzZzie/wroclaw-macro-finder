@@ -8,6 +8,12 @@ export interface BrandIdentity {
   bg: string;
   fg: string;
   ring?: string;
+  /**
+   * Surface behind a loaded logo. Favicons are drawn for light browser tabs
+   * and many have transparent backgrounds, so the default is white; set this
+   * for light-on-transparent logos that need a dark plate.
+   */
+  logoPlate?: string;
 }
 
 const KNOWN: Record<string, BrandIdentity> = {
@@ -15,6 +21,11 @@ const KNOWN: Record<string, BrandIdentity> = {
     monogram: "HT",
     bg: "linear-gradient(135deg, #f97316, #b45309)",
     fg: "#fff7ed",
+  },
+  "burger king": {
+    monogram: "BK",
+    bg: "#d62300",
+    fg: "#f5ebdc",
   },
   kfc: {
     monogram: "KFC",
@@ -26,6 +37,8 @@ const KNOWN: Record<string, BrandIdentity> = {
     bg: "linear-gradient(135deg, #1f2937, #0f172a)",
     fg: "#f5f5f4",
     ring: "rgba(245, 245, 244, 0.18)",
+    // Gold wordmark on a transparent favicon — disappears on white.
+    logoPlate: "linear-gradient(135deg, #1f2937, #0f172a)",
   },
   "max burgers": {
     monogram: "MAX",
@@ -93,6 +106,11 @@ const KNOWN: Record<string, BrandIdentity> = {
     bg: "linear-gradient(135deg, #1f2937, #4b5563)",
     fg: "#fef2f2",
   },
+  "taco bell": {
+    monogram: "TB",
+    bg: "#702082",
+    fg: "#ffffff",
+  },
   "wrap me!": {
     monogram: "Wm",
     bg: "linear-gradient(135deg, #f59e0b, #ea580c)",
@@ -123,6 +141,8 @@ const FALLBACK_PALETTE: ReadonlyArray<{ bg: string; fg: string }> = [
  */
 const DOMAIN_OVERRIDES: Record<string, string> = {
   kfc: "kfc.pl",
+  "burger king": "burgerking.pl",
+  "taco bell": "tacobell.pl",
   "pizza hut": "pizzahut.pl",
   "mcdonald's": "mcdonalds.pl",
   mcdonalds: "mcdonalds.pl",
