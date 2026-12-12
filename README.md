@@ -133,7 +133,16 @@ After re-extracting or re-ingesting, re-export the static JSON the SPA consumes:
 python scripts/export_static_json.py
 ```
 
-Then commit the updated `frontend/public/data/foods.json` (and `data/main_database.db` per the [MVP Data Policy](#mvp-data-policy)).
+The Order Builder (`#/orders`) reads its own file, with each item's category (main / side / drink / sauce…), size-variant group and a flag for implausible macros:
+
+```bash
+python scripts/export_order_items.py              # prints category counts + skipped items
+python scripts/export_order_items.py --list main  # review one category
+```
+
+Categories come from keyword rules in `src/app/categorize.py`. Fix misfires in `data/manual/category_overrides.csv` (`restaurant_name,food_name,category`).
+
+Then commit the updated `frontend/public/data/foods.json` and `frontend/public/data/order_items.json` (and `data/main_database.db` per the [MVP Data Policy](#mvp-data-policy)).
 
 ## Extract macros
 

@@ -77,6 +77,12 @@ export default function App() {
               <p className="mt-0.5 hidden text-sm font-medium opacity-80 md:block md:text-base">
                 High-protein menu items, fast.
               </p>
+              <a
+                href="#/orders"
+                className="mt-1 inline-block text-[11px] font-bold uppercase tracking-widest underline decoration-2 underline-offset-2 opacity-90 hover:opacity-100 md:text-xs"
+              >
+                Build an order &rarr;
+              </a>
             </div>
             {/* Mobile: count moves into the header so the body starts with results. */}
             <div className="flex items-baseline gap-1.5 md:hidden">
