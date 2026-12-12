@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urljoin
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from app.macro_extract.http_util import fetch_text
 from app.macro_schema import FoodRow
@@ -28,6 +28,13 @@ def _hulthai_macro_header_cells(cells: list[str]) -> bool:
 
 
 def _hulthai_dish_title_near_table(table) -> str:
+    # 2026 redesign (Svelte): each dish is an <article class="card"> whose
+    # <h3 class="title"> names the dish; the macro table sits inside it.
+    card = table.find_parent("article", class_="card")
+    if card is not None:
+        h3 = card.select_one("h3.title")
+        if h3:
+            return str(h3.get_text(strip=True))
     parent = table
     for _ in range(20):
         parent = getattr(parent, "parent", None)
@@ -105,9 +112,18 @@ def parse_hulthai_html(html: str, restaurant_name: str = "HulThai") -> list[Food
 
 def parse_max_html(html: str, restaurant_name: str = "MAX Burgers") -> list[FoodRow]:
     soup = BeautifulSoup(html, "html.parser")
-    panes = soup.select("div#perServing.tab-pane.active")
+    panes: list[Tag] = list(soup.select("div#perServing.tab-pane.active"))
     if not panes:
-        panes = soup.select("div#perServing")
+        panes = list(soup.select("div#perServing"))
+    if not panes:
+        # 2026 redesign: each section renders a per-serving and a per-100g table,
+        # toggled by Tailwind ``in-data-[basis-root=…]:hidden`` classes. The
+        # per-serving wrapper is the one hidden when the per-100g basis is active.
+        panes = [
+            div
+            for div in soup.find_all("div")
+            if any("basis-root=per100]:hidden" in c for c in (div.get("class") or []))
+        ]
 
     rows: list[FoodRow] = []
     seen_name_kcal: set[tuple[str, float]] = set()
@@ -121,7 +137,8 @@ def parse_max_html(html: str, restaurant_name: str = "MAX Burgers") -> list[Food
             continue
 
         for tr in tbody.find_all("tr"):
-            tds = tr.find_all("td")
+            # Older markup: 9 <td>; 2026 redesign uses <th scope=row> + 8 <td>.
+            tds = tr.find_all(["th", "td"])
             if len(tds) != 9:
                 continue
             texts = [td.get_text(strip=True) for td in tds]
