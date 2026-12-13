@@ -49,3 +49,7 @@ files = ["src", "tests"]
 [[tool.mypy.overrides]]
 module = ["bs4.*", "httpx.*", "pdfplumber.*", "pytesseract.*", "PIL.*", "playwright.*"]
 ignore_missing_imports = true
+[[tool.mypy.overrides]]
+# Optional dependency (pip install '.[llm]'), only used by app.llm_fallback.
+module = ["anthropic", "anthropic.*"]
+ignore_missing_imports = true
