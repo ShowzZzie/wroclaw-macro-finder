@@ -9,6 +9,16 @@
     "discovered_url": "https://cdn.sanity.io/files/czqk28jt/staging_bk_pl/e105d986ec3190ff7df434fda93c1dd29aa4b211.pdf",
     "discovery_error": null
   },
+  "Costa Coffee": {
+    "name": "Costa Coffee",
+    "url": "https://cdn.sanity.io/files/w82rk2si/production/0020982f4df3072449a1e35a2bf33fb893402d04.pdf",
+    "status": 200,
+    "error": null,
+    "content_type": "application/pdf",
+    "sha256": "11124dcaee53ffc2bfc38a4dc59ea838860bb4b78db54d72626eb3c2aeb7108b",
+    "discovered_url": null,
+    "discovery_error": null
+  },
   "HulThai": {
     "name": "HulThai",
     "url": "https://hulthai.pl/sklad-i-alergeny/",
@@ -116,6 +126,16 @@
     "error": null,
     "content_type": "text/html",
     "sha256": "dd7e9f07ed8e5e24d67b383951acb269b983d77df4ee31835360cc7f7c3b4bf0",
+    "discovered_url": null,
+    "discovery_error": null
+  },
+  "Starbucks": {
+    "name": "Starbucks",
+    "url": "https://www.starbucks.pl/sites/starbucks-pl-pwa/files/2026-10/promocja%20Holiday.pdf",
+    "status": 200,
+    "error": null,
+    "content_type": "application/pdf",
+    "sha256": "b2df3810152bc79326509bad20e9234b41cccd36c2629559285182ab7b3dfecc",
     "discovered_url": null,
     "discovery_error": null
   },
