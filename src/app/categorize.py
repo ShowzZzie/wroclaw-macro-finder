@@ -294,6 +294,81 @@ _RESTAURANT_RULES: dict[str, list[tuple[Category, re.Pattern[str]]]] = {
         ("side", re.compile(r"^(?:awokado|tamago|gyoza \w+ 3 szt\.?)$")),
     ],
     "Burger King": [("dessert", _rx(r"fusion"))],
+    # Coffee chains: branded drink names carry no generic drink word, and
+    # savoury croissants/rolls must not fall into the generic "croissant" rule.
+    "Starbucks": [
+        (
+            "main",
+            _rx(r"bagietka", r"bajgiel", r"croissant (?:szynka|caprese)\w*"),
+        ),
+        (
+            "drink",
+            _rx(
+                r"frappuccino",
+                r"refresha\w*",
+                r"cold brew",
+                r"\w*aerocano",
+                r"cortado",
+                r"macchiato",
+                r"tonic",
+                r"herbal blend",
+                r"(?:hot|iced)(?: \w+)* chocolate(?: matcha)?",
+                r"flavour chocolate",
+            ),
+        ),
+        (
+            "snack",
+            _rx(
+                r"wafel",
+                r"waffel",
+                r"zelki",
+                r"meteorities",
+                r"medallion",
+                r"cookie straw",
+                r"flapjack",
+                r"rawbite",
+                r"fruit balls",
+                r"migdaly",
+                r"precel",
+            ),
+        ),
+        ("dessert", _rx(r"tarta", r"nalesniki", r"croissan")),
+    ],
+    "Costa Coffee": [
+        (
+            "main",
+            _rx(
+                r"bulka balkanska",
+                r"wrap",
+                r"croissant z (?:jajkiem|szynka|pasta|kozim)",
+            ),
+        ),
+        (
+            "drink",
+            _rx(
+                r"macchiato",
+                r"flat black",
+                r"napar",
+                r"czokoloko",
+                r"mango berry",
+                r"yellow passion",
+                r"avocado spin",
+                r"orange matcha",
+            ),
+        ),
+        (
+            "dessert",
+            _rx(
+                r"rurka",
+                r"ruka",
+                r"tarta",
+                r"miodownik",
+                r"piernik",
+                r"drozdzowka",
+                r"panettone",
+            ),
+        ),
+    ],
     "Pizza Hut": [
         # Dips and crust add-ons with bare names ("Czosnkowy", "Serowy crunch").
         (

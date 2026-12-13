@@ -22,6 +22,16 @@ const KNOWN: Record<string, BrandIdentity> = {
     bg: "linear-gradient(135deg, #f97316, #b45309)",
     fg: "#fff7ed",
   },
+  "costa coffee": {
+    monogram: "CC",
+    bg: "#6d1f37",
+    fg: "#ffffff",
+  },
+  starbucks: {
+    monogram: "SB",
+    bg: "#00704a",
+    fg: "#ffffff",
+  },
   "burger king": {
     monogram: "BK",
     bg: "#d62300",
@@ -158,6 +168,8 @@ const DOMAIN_OVERRIDES: Record<string, string> = {
   // "salad story" — S2 favicon is a generic placeholder; use monogram instead
   // "pizzatopia" — S2 favicon is a generic placeholder; use monogram instead
   subway: "subway.com",
+  starbucks: "starbucks.pl",
+  "costa coffee": "costacoffee.pl",
   "sushi corner": "sushicorner.pl",
   "wrap me!": "wrapme.pl",
   "zahir kebab": "zahirkebab.pl",
