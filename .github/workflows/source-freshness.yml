@@ -1,0 +1,100 @@
+name: Source freshness
+
+# Weekly check that every nutrition source in data/sources.csv still resolves
+# and hasn't changed since the committed baseline (data/source_snapshot.json).
+# Changes are reported in a single open issue labelled "source-freshness".
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC (07:00 Warsaw)
+  push: # TEMP: test run from the feature branch; remove before merge
+    branches: [claude/project-thread-ootqhe]
+  workflow_dispatch:
+    inputs:
+      update_baseline:
+        description: "Accept the current state as the new baseline (commits data/source_snapshot.json)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: source-freshness
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LABEL: source-freshness
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        run: |
+          pip install -e . playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Check sources
+        id: check
+        run: |
+          python -m app.source_check --report source_report.md \
+            ${{ inputs.update_baseline && '--update' || '' }}
+          cat source_report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-check
+          path: |
+            source_report.md
+            source_snapshot.current.json
+
+      - name: Commit new baseline
+        if: inputs.update_baseline
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/source_snapshot.json
+          if git diff --cached --quiet; then
+            echo "Baseline unchanged."
+          else
+            git commit -m "data: update source freshness baseline"
+            git push
+          fi
+
+      - name: Open, update or close the freshness issue
+        if: github.event_name != 'push'
+        run: |
+          gh label create "$LABEL" --color FBCA04 \
+            --description "Nutrition source changed or broke" 2>/dev/null || true
+          num=$(gh issue list --label "$LABEL" --state open --json number \
+            --jq '.[0].number // empty')
+          if [ "${{ inputs.update_baseline }}" = "true" ]; then
+            # Baseline accepted: the next scheduled run reports anything left
+            # (e.g. a rotated link not yet copied into sources.csv).
+            [ -n "$num" ] && gh issue close "$num" \
+              --comment "Baseline accepted in run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+            exit 0
+          fi
+          if [ "${{ steps.check.outputs.changed }}" = "true" ]; then
+            title="Nutrition sources changed (${{ steps.check.outputs.count }})"
+            if [ -z "$num" ]; then
+              gh issue create --title "$title" --label "$LABEL" \
+                --body-file source_report.md
+            else
+              old=$(gh issue view "$num" --json body --jq .body)
+              if [ "$old" != "$(cat source_report.md)" ]; then
+                gh issue edit "$num" --title "$title" --body-file source_report.md
+                gh issue comment "$num" --body "Report updated by run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+              fi
+            fi
+          elif [ -n "$num" ]; then
+            gh issue close "$num" --comment "All sources match the baseline again."
+          fi
