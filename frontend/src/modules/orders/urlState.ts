@@ -3,6 +3,7 @@
  * optionally, one picked order live in the hash query, e.g.
  *   #/orders?kcal=500-700&p=min:45&r=McDonald%27s&sort=fit
  *   #/orders?...&at=KFC&o=Grander|&o=Frytki|Małe
+ * Pins / bans: &pin=<itemKey>&ban=<itemKey>&xr=<restaurant>, each repeatable.
  */
 import {
   DEFAULT_CONSTRAINTS,
@@ -69,6 +70,9 @@ export function encodeState(c: OrderConstraints, order?: SharedOrder | null): st
   if (c.includeSauces !== d.includeSauces) q.set("extras", c.includeSauces ? "1" : "0");
   if (c.includeOutdated !== d.includeOutdated) q.set("old", c.includeOutdated ? "1" : "0");
   if (c.restaurant) q.set("r", c.restaurant);
+  for (const k of c.pinned) q.append("pin", k);
+  for (const k of c.banned) q.append("ban", k);
+  for (const r of c.bannedRestaurants) q.append("xr", r);
   if (order) {
     q.set("at", order.restaurant);
     for (const id of order.ids) q.append("o", id);
@@ -115,6 +119,9 @@ export function decodeState(
   const sort = q.get("sort");
   if (sort && (SORT_MODES as readonly string[]).includes(sort)) c.sort = sort as SortMode;
   c.restaurant = q.get("r") || null;
+  c.pinned = q.getAll("pin").filter(Boolean);
+  c.banned = q.getAll("ban").filter(Boolean);
+  c.bannedRestaurants = q.getAll("xr").filter(Boolean);
 
   const at = q.get("at");
   const ids = q.getAll("o");

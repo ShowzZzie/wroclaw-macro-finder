@@ -11,10 +11,12 @@ import { cn, formatInt } from "@/lib/utils";
 import { Segmented } from "./controls";
 import { listOrderRestaurants, loadOrderItems, suggestOrders } from "./data";
 import { OrderFilters } from "./OrderFilters";
-import { OrderCard, OrderResults } from "./OrderResults";
+import { OrderCard, OrderResults, type CardActions } from "./OrderResults";
+import { PinsBar } from "./PinsBar";
 import {
   DEFAULT_CONSTRAINTS,
   itemId,
+  itemKey,
   orderFromItems,
   type MacroBound,
   type Order,
@@ -119,7 +121,6 @@ export default function OrdersApp() {
     queryKey: ["order-items"],
     queryFn: ({ signal }) => loadOrderItems(signal),
     staleTime: Infinity,
-    enabled: shared != null,
   });
   const sharedItems = useMemo(
     () => (shared && menu.data ? resolveShared(shared, menu.data) : null),
@@ -135,6 +136,52 @@ export default function OrdersApp() {
       encodeState(constraints, { restaurant: o.restaurant_name, ids: o.items.map(itemId) }),
       "order",
     );
+
+  const pinnedSet = useMemo(() => new Set(constraints.pinned), [constraints.pinned]);
+  const actions: CardActions = {
+    pinned: pinnedSet,
+    onTogglePin: (f) => {
+      const k = itemKey(f);
+      setConstraints((c) => ({
+        ...c,
+        pinned: c.pinned.includes(k) ? c.pinned.filter((x) => x !== k) : [...c.pinned, k],
+      }));
+    },
+    onBan: (f) => {
+      const k = itemKey(f);
+      setConstraints((c) => ({
+        ...c,
+        banned: c.banned.includes(k) ? c.banned : [...c.banned, k],
+        pinned: c.pinned.filter((x) => x !== k),
+      }));
+      toast(`${f.food_name} hidden`, {
+        action: {
+          label: "Undo",
+          onClick: () => setConstraints((c) => ({ ...c, banned: c.banned.filter((x) => x !== k) })),
+        },
+      });
+    },
+    onBanRestaurant: (r) => {
+      setConstraints((c) => ({
+        ...c,
+        bannedRestaurants: c.bannedRestaurants.includes(r)
+          ? c.bannedRestaurants
+          : [...c.bannedRestaurants, r],
+        pinned: c.pinned.filter((k) => !k.startsWith(`${r}::`)),
+        restaurant: c.restaurant === r ? null : c.restaurant,
+      }));
+      toast(`${r} hidden`, {
+        action: {
+          label: "Undo",
+          onClick: () =>
+            setConstraints((c) => ({
+              ...c,
+              bannedRestaurants: c.bannedRestaurants.filter((x) => x !== r),
+            })),
+        },
+      });
+    },
+  };
 
   const count = orders.data ? orders.data.exact.length + orders.data.close.length : 0;
 
@@ -211,6 +258,8 @@ export default function OrdersApp() {
           </section>
         ) : null}
 
+        <PinsBar values={constraints} onChange={setConstraints} items={menu.data ?? []} />
+
         <div className="mb-3 flex items-center gap-2">
           <span className="shrink-0 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
             Sort
@@ -243,6 +292,7 @@ export default function OrdersApp() {
             isFetching={orders.isFetching}
             error={orders.error as Error | null}
             onShare={shareOrder}
+            actions={actions}
           />
         </section>
 

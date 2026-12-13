@@ -66,6 +66,12 @@ export interface OrderConstraints {
   includeOutdated: boolean;
   /** null = every restaurant (each order still comes from one). */
   restaurant: string | null;
+  /** itemKey()s every order must contain (orders then come only from their restaurants). */
+  pinned: string[];
+  /** itemKey()s never used. */
+  banned: string[];
+  /** Restaurants never used. */
+  bannedRestaurants: string[];
   /** Max orders returned per tier. */
   limit: number;
   /** Max orders sharing the same anchor (highest-kcal) item. */
@@ -89,6 +95,9 @@ export const DEFAULT_CONSTRAINTS: OrderConstraints = {
   includeSauces: false,
   includeOutdated: false,
   restaurant: null,
+  pinned: [],
+  banned: [],
+  bannedRestaurants: [],
   limit: 30,
   perAnchor: 2,
   perRestaurant: 6,
@@ -178,6 +187,11 @@ export function infeasibilityReason(c: OrderConstraints): string | null {
 
 export function itemId(f: OrderItem): string {
   return `${f.food_name}|${f.size ?? ""}`;
+}
+
+/** Globally unique item key: restaurant + itemId. */
+export function itemKey(f: OrderItem): string {
+  return `${f.restaurant_name}::${itemId(f)}`;
 }
 
 function compareStr(a: string, b: string): number {
@@ -271,11 +285,28 @@ export function solveOrders(
     fats: bounds.fats.hi + bounds.fats.tol,
   };
 
+  const pinned = new Set(c.pinned ?? []);
+  const banned = new Set(c.banned ?? []);
+  const bannedRestaurants = new Set(c.bannedRestaurants ?? []);
+  // With pins, only the pinned items' restaurants can build orders.
+  const pinnedRestaurants = new Set<string>();
+  for (const f of foods) if (pinned.has(itemKey(f))) pinnedRestaurants.add(f.restaurant_name);
+  // Banning one size bans the dish: "never fries" means no fries of any size.
+  const bannedGroups = new Set<string>();
+  for (const f of foods) {
+    if (banned.has(itemKey(f))) bannedGroups.add(`${f.restaurant_name}::${f.variant_group}`);
+  }
+
   // Group eligible items by restaurant.
   const byRestaurant = new Map<string, OrderItem[]>();
   for (const f of foods) {
     if (c.restaurant != null && f.restaurant_name !== c.restaurant) continue;
-    if (!isEligible(f, c)) continue;
+    if (bannedRestaurants.has(f.restaurant_name)) continue;
+    if (pinned.size > 0 && !pinnedRestaurants.has(f.restaurant_name)) continue;
+    const key = itemKey(f);
+    if (bannedGroups.has(`${f.restaurant_name}::${f.variant_group}`) && !pinned.has(key)) continue;
+    // A pinned item was picked by hand: the drink / outdated toggles don't apply.
+    if (!pinned.has(key) && !isEligible(f, c)) continue;
     let list = byRestaurant.get(f.restaurant_name);
     if (!list) byRestaurant.set(f.restaurant_name, (list = []));
     list.push(f);
@@ -298,6 +329,8 @@ export function solveOrders(
       if (f.restaurant_name !== restaurant) continue;
       groupSize.set(f.variant_group, (groupSize.get(f.variant_group) ?? 0) + 1);
     }
+    const isPinned = items.map((f) => pinned.has(itemKey(f)));
+    const pinsHere = isPinned.filter(Boolean).length;
     const canDouble = items.map(
       (f) => c.allowDoubles && DOUBLE_OK.has(f.category) && groupSize.get(f.variant_group) === 1,
     );
@@ -311,9 +344,11 @@ export function solveOrders(
     let mains = 0;
     let extras = 0;
     let substantial = 0;
+    let pinsIn = 0;
 
     const evaluate = (k: number, p: number, cb: number, fa: number) => {
       scanned++;
+      if (pinsIn < pinsHere) return;
       if (substantial === 0) return;
       // An add-on (extra patty, bacon) goes on a burger, not next to fries.
       if (extras > 0 && mains === 0) return;
@@ -372,6 +407,9 @@ export function solveOrders(
         if (isMain) mains++;
         if (isExtra) extras++;
         if (isSubstantial(it)) substantial++;
+        // Count each pinned item once (a doubled pin is still one pin).
+        const newPin = isPinned[i] && path[path.length - 2] !== i;
+        if (newPin) pinsIn++;
 
         evaluate(nk, np, ncb, nfa);
         if (path.length < c.maxItems) dfs(canDouble[i] ? i : i + 1, nk, np, ncb, nfa);
@@ -382,6 +420,7 @@ export function solveOrders(
         if (isMain) mains--;
         if (isExtra) extras--;
         if (isSubstantial(it)) substantial--;
+        if (newPin) pinsIn--;
       }
     };
     dfs(0, 0, 0, 0, 0);

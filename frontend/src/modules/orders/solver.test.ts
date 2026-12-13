@@ -295,4 +295,42 @@ describe("solveOrders", () => {
     expect(o.items[0]!.food_name).toBe("Steak Sub");
     expect(orderFromItems([], c)).toBeNull();
   });
+
+  it("pins: every order holds the pinned items, from their restaurant only", () => {
+    const base = C({
+      kcal: { min: 0, max: 2000 },
+      protein: { mode: "off", min: 0, max: 0 },
+      allowClose: false,
+      perAnchor: 100,
+      limit: 1000,
+    });
+    const r = solveOrders(FOODS, { ...base, pinned: ["A::Fries|", "A::Cola|"] });
+    expect(r.exact.length).toBeGreaterThan(0);
+    for (const o of r.exact) {
+      expect(o.restaurant_name).toBe("A");
+      const names = o.items.map((i) => i.food_name);
+      expect(names).toContain("Fries");
+      // Pinned drink comes along even with drinks switched off.
+      expect(names).toContain("Cola");
+    }
+  });
+
+  it("bans items and restaurants", () => {
+    const base = C({
+      kcal: { min: 0, max: 2000 },
+      protein: { mode: "off", min: 0, max: 0 },
+      perAnchor: 100,
+      limit: 1000,
+    });
+    const all = (r: ReturnType<typeof solveOrders>) => [...r.exact, ...r.close];
+    const noFries = all(solveOrders(FOODS, { ...base, banned: ["A::Fries|"] }));
+    expect(noFries.length).toBeGreaterThan(0);
+    expect(noFries.some((o) => o.items.some((i) => i.food_name === "Fries"))).toBe(false);
+    // Every size of a banned dish goes.
+    const noBowl = all(solveOrders(FOODS, { ...base, banned: ["A::Chicken Bowl|"] }));
+    expect(noBowl.some((o) => o.items.some((i) => i.variant_group === "chicken bowl"))).toBe(false);
+    const noB = all(solveOrders(FOODS, { ...base, bannedRestaurants: ["B"] }));
+    expect(noB.length).toBeGreaterThan(0);
+    expect(noB.some((o) => o.restaurant_name === "B")).toBe(false);
+  });
 });
