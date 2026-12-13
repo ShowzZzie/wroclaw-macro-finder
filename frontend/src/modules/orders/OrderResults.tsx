@@ -1,4 +1,17 @@
-import { AlertTriangle, Inbox, Ban, EyeOff, Link2, Pin, PinOff } from "lucide-react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  AlertTriangle,
+  Inbox,
+  Ban,
+  Check,
+  EyeOff,
+  Link2,
+  Loader2,
+  Pin,
+  PinOff,
+  Repeat,
+} from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/Stat";
@@ -6,7 +19,16 @@ import { RestaurantBadge } from "@/components/RestaurantBadge";
 import { OutdatedTag } from "@/components/OutdatedTag";
 import { cn, formatInt, formatNumber } from "@/lib/utils";
 
-import { itemId, itemKey, type Dim, type Order, type OrderItem, type SolveResult } from "./solver";
+import { suggestOrders } from "./data";
+import {
+  itemId,
+  itemKey,
+  type Dim,
+  type Order,
+  type OrderConstraints,
+  type OrderItem,
+  type SolveResult,
+} from "./solver";
 
 /** Per-item and per-restaurant actions shown on each card. */
 export interface CardActions {
@@ -14,6 +36,8 @@ export interface CardActions {
   onTogglePin: (item: OrderItem) => void;
   onBan: (item: OrderItem) => void;
   onBanRestaurant: (restaurant: string) => void;
+  /** Search constraints for "replace these items, keep the rest". */
+  swapConstraints: (order: Order, replace: OrderItem[]) => OrderConstraints;
 }
 
 interface Props {
@@ -162,6 +186,15 @@ export function OrderCard({
   const close = order.tier === "close";
   const devs = Object.entries(order.deviations) as [Dim, number][];
   const missed = (d: Dim) => order.deviations[d] !== undefined;
+  const [swapping, setSwapping] = useState(false);
+  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  const toggleMark = (it: OrderItem) =>
+    setMarked((m) => {
+      const next = new Set(m);
+      if (next.has(itemId(it))) next.delete(itemId(it));
+      else next.add(itemId(it));
+      return next;
+    });
 
   return (
     <Tag className={cn("brutal-border brutal-shadow-hover bg-card", close && "border-dashed")}>
@@ -195,6 +228,23 @@ export function OrderCard({
                   <EyeOff className="h-3.5 w-3.5" />
                 </IconButton>
               ) : null}
+              {actions ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSwapping((v) => !v);
+                    setMarked(new Set());
+                  }}
+                  aria-pressed={swapping}
+                  title="Pick items you don't want and see alternatives"
+                  className={cn(
+                    "ml-1 flex h-6 items-center gap-1 border-2 border-border px-1.5 text-[10px] font-bold uppercase tracking-wide",
+                    swapping ? "bg-foreground text-primary" : "bg-card hover:bg-muted",
+                  )}
+                >
+                  <Repeat className="h-3 w-3" /> {swapping ? "Done" : "Swap"}
+                </button>
+              ) : null}
             </span>
             {devs.length > 0 ? (
               <span className="flex flex-wrap justify-end gap-1">
@@ -211,6 +261,11 @@ export function OrderCard({
               </span>
             ) : null}
           </div>
+          {swapping ? (
+            <p className="mb-1.5 text-xs font-semibold text-muted-foreground">
+              Tick what you don't want. The rest stays.
+            </p>
+          ) : null}
           <ol className="space-y-1">
             {groupItems(order.items).map(({ item: it, qty }) => (
               <li
@@ -218,7 +273,27 @@ export function OrderCard({
                 className="flex items-baseline justify-between gap-3 text-sm"
               >
                 <span className="flex min-w-0 items-baseline gap-2">
-                  <span className="min-w-0 truncate">
+                  {swapping ? (
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={marked.has(itemId(it))}
+                      aria-label={`Replace ${it.food_name}`}
+                      onClick={() => toggleMark(it)}
+                      className={cn(
+                        "flex h-4 w-4 shrink-0 items-center justify-center self-center border-2 border-border",
+                        marked.has(itemId(it)) ? "bg-foreground text-primary" : "bg-card",
+                      )}
+                    >
+                      {marked.has(itemId(it)) ? <Check className="h-3 w-3" /> : null}
+                    </button>
+                  ) : null}
+                  <span
+                    className={cn(
+                      "min-w-0 truncate",
+                      swapping && marked.has(itemId(it)) && "text-muted-foreground line-through",
+                    )}
+                  >
                     {qty > 1 ? (
                       <span className="mr-1 font-mono font-bold text-primary">{qty}×</span>
                     ) : null}
@@ -228,7 +303,7 @@ export function OrderCard({
                     ) : null}
                   </span>
                   {it.outdated ? <OutdatedTag /> : null}
-                  {actions ? <ItemActions item={it} actions={actions} /> : null}
+                  {actions && !swapping ? <ItemActions item={it} actions={actions} /> : null}
                 </span>
                 <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
                   {formatInt(it.kcal * qty)} kcal · {formatNumber(it.protein * qty)} g P
@@ -275,7 +350,85 @@ export function OrderCard({
           />
         </div>
       </div>
+      {swapping && actions && marked.size > 0 ? (
+        <SwapPanel
+          order={order}
+          replace={order.items.filter((i) => marked.has(itemId(i)))}
+          actions={actions}
+        />
+      ) : null}
     </Tag>
+  );
+}
+
+const SWAP_SHOWN = 5;
+
+function SwapPanel({
+  order,
+  replace,
+  actions,
+}: {
+  order: Order;
+  replace: OrderItem[];
+  actions: CardActions;
+}) {
+  const c = actions.swapConstraints(order, replace);
+  const q = useQuery({
+    queryKey: ["swap", c],
+    // No abort signal: aborting would restart the worker the main list uses.
+    queryFn: () => suggestOrders(c),
+    staleTime: Infinity,
+    retry: 3,
+    retryDelay: 50,
+  });
+  const kept = new Set(order.items.filter((i) => !replace.includes(i)).map(itemId));
+  const alts = q.data ? [...q.data.exact, ...q.data.close].slice(0, SWAP_SHOWN) : [];
+
+  return (
+    <div className="border-t-2 border-dashed border-border bg-muted/40 px-3 py-2.5 md:pl-16">
+      <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+        Alternatives
+      </p>
+      {q.isLoading ? (
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="h-3 w-3 animate-spin" /> Searching…
+        </p>
+      ) : alts.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          Nothing at {order.restaurant_name} fits your targets without those. Allow more items or
+          widen the targets.
+        </p>
+      ) : (
+        <ul className="space-y-1.5">
+          {alts.map((o) => (
+            <li
+              key={o.key}
+              className={cn(
+                "flex flex-col gap-0.5 border-2 border-border bg-card px-2.5 py-1.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3",
+                o.tier === "close" && "border-dashed",
+              )}
+            >
+              <span className="min-w-0">
+                {groupItems(o.items).map(({ item: it, qty }, i) => (
+                  <span key={itemId(it)}>
+                    {i > 0 ? <span className="text-muted-foreground"> + </span> : null}
+                    <span className={cn(kept.has(itemId(it)) ? "text-muted-foreground" : "font-bold")}>
+                      {qty > 1 ? `${qty}× ` : ""}
+                      {it.food_name}
+                      {it.size ? ` · ${it.size}` : ""}
+                    </span>
+                  </span>
+                ))}
+              </span>
+              <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                {formatInt(o.totals.kcal)} kcal · {formatNumber(o.totals.protein)} P ·{" "}
+                {formatNumber(o.totals.fats)} F · {formatNumber(o.totals.carbs)} C
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

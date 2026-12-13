@@ -202,8 +202,14 @@ function compareItems(a: OrderItem, b: OrderItem): number {
   return a.kcal - b.kcal || compareStr(itemId(a), itemId(b));
 }
 
+/**
+ * Below this an item can't change an order's macros, only pad it: "Big Mac +
+ * jalapeños" would crowd out real alternatives. Still pinnable by hand.
+ */
+export const NEGLIGIBLE_KCAL = 15;
+
 function isEligible(f: OrderItem, c: OrderConstraints): boolean {
-  if (f.macro_suspect || !(f.kcal > 0)) return false;
+  if (f.macro_suspect || !(f.kcal >= NEGLIGIBLE_KCAL)) return false;
   if (f.outdated && !c.includeOutdated) return false;
   if (f.category === "drink" && !c.includeDrinks) return false;
   if ((f.category === "sauce" || f.category === "extra") && !c.includeSauces) return false;
