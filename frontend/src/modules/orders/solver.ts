@@ -1,8 +1,8 @@
 /*
  * Order Builder solver — pure, deterministic, no I/O.
  *
- * Enumerates combinations of 1..maxItems distinct items from a single
- * restaurant, keeps those whose totals sit inside the requested bounds
+ * Enumerates combinations of 1..maxItems items from a single restaurant (an
+ * item with no size variants may appear twice), keeps those whose totals sit inside the requested bounds
  * ("exact") or within a tolerance of them ("close"), ranks them and returns a
  * diversified top list. Same input (in any order) → same output.
  */
@@ -14,6 +14,7 @@ export type Category =
   | "dessert"
   | "drink"
   | "sauce"
+  | "extra"
   | "set";
 
 export interface OrderItem {
@@ -35,6 +36,11 @@ export type MacroKey = "protein" | "carbs" | "fats";
 export type Dim = "kcal" | MacroKey;
 export type BoundMode = "off" | "min" | "max" | "range";
 
+/** How results are ordered within each tier. */
+export type SortMode = "density" | "fit" | "protein" | "kcal" | "fats" | "carbs";
+
+export const SORT_MODES: readonly SortMode[] = ["density", "fit", "protein", "kcal", "fats", "carbs"];
+
 export interface MacroBound {
   mode: BoundMode;
   min: number;
@@ -51,6 +57,9 @@ export interface OrderConstraints {
   kcalTol: number;
   macroTol: number;
   maxItems: 1 | 2 | 3;
+  /** Allow the same item twice (only items that come in a single size). */
+  allowDoubles: boolean;
+  sort: SortMode;
   includeDrinks: boolean;
   includeSauces: boolean;
   /** Also build orders from items dropped from the chain's current source. */
@@ -74,6 +83,8 @@ export const DEFAULT_CONSTRAINTS: OrderConstraints = {
   kcalTol: 75,
   macroTol: 5,
   maxItems: 3,
+  allowDoubles: true,
+  sort: "density",
   includeDrinks: false,
   includeSauces: false,
   includeOutdated: false,
@@ -181,14 +192,22 @@ function isEligible(f: OrderItem, c: OrderConstraints): boolean {
   if (f.macro_suspect || !(f.kcal > 0)) return false;
   if (f.outdated && !c.includeOutdated) return false;
   if (f.category === "drink" && !c.includeDrinks) return false;
-  if (f.category === "sauce" && !c.includeSauces) return false;
+  if ((f.category === "sauce" || f.category === "extra") && !c.includeSauces) return false;
   return true;
 }
 
-/** Drinks and sauces can ride along, but never make an order on their own. */
+/** Drinks, sauces and add-ons can ride along, but never make an order alone. */
 function isSubstantial(f: OrderItem): boolean {
-  return f.category !== "drink" && f.category !== "sauce";
+  return f.category !== "drink" && f.category !== "sauce" && f.category !== "extra";
 }
+
+const DOUBLE_OK: ReadonlySet<Category> = new Set<Category>([
+  "main",
+  "side",
+  "snack",
+  "dessert",
+  "extra",
+]);
 
 /* ── Ranking ────────────────────────────────────────────────── */
 
@@ -196,21 +215,35 @@ interface Candidate {
   idx: number[];
   totals: OrderTotals;
   p100: number;
-  centre: number;
+  /** Distance from the targets: 0 = dead centre of every range. */
+  fit: number;
   key: string;
 }
 
-function rank(a: Candidate, b: Candidate): number {
-  return (
-    b.p100 - a.p100 ||
+type Ranker = (a: Candidate, b: Candidate) => number;
+
+/** Primary key per sort mode; ties fall back to fewer items, fit, density. */
+function makeRanker(sort: SortMode): Ranker {
+  const primary: (a: Candidate, b: Candidate) => number = {
+    density: (a: Candidate, b: Candidate) => b.p100 - a.p100,
+    // Coarse buckets: 698 vs 700 kcal is a tie, so a 2 kcal jalapeño
+    // padding an order towards the centre never beats the cleaner order.
+    fit: (a: Candidate, b: Candidate) => Math.round(a.fit * 20) - Math.round(b.fit * 20),
+    protein: (a: Candidate, b: Candidate) => b.totals.protein - a.totals.protein,
+    kcal: (a: Candidate, b: Candidate) => a.totals.kcal - b.totals.kcal,
+    fats: (a: Candidate, b: Candidate) => a.totals.fats - b.totals.fats,
+    carbs: (a: Candidate, b: Candidate) => a.totals.carbs - b.totals.carbs,
+  }[sort];
+  return (a, b) =>
+    primary(a, b) ||
     a.idx.length - b.idx.length ||
-    a.centre - b.centre ||
-    compareStr(a.key, b.key)
-  );
+    a.fit - b.fit ||
+    b.p100 - a.p100 ||
+    compareStr(a.key, b.key);
 }
 
 /** Keep `arr` sorted by rank, at most `cap` long. */
-function insertCapped(arr: Candidate[], cand: Candidate, cap: number): void {
+function insertCapped(arr: Candidate[], cand: Candidate, cap: number, rank: Ranker): void {
   if (arr.length >= cap && rank(cand, arr[arr.length - 1]!) >= 0) return;
   let i = arr.length;
   while (i > 0 && rank(cand, arr[i - 1]!) < 0) i--;
@@ -224,23 +257,13 @@ export function solveOrders(
   foods: readonly OrderItem[],
   c: OrderConstraints,
 ): SolveResult {
+  const rank = makeRanker(c.sort ?? "density");
   const infeasible = infeasibilityReason(c);
   if (infeasible) {
     return { exact: [], close: [], scanned: 0, infeasibleReason: infeasible };
   }
 
-  const kcalTol = c.allowClose ? c.kcalTol : 0;
-  const macroTol = c.allowClose ? c.macroTol : 0;
-  const bounds: Record<Dim, Bound> = {
-    kcal: {
-      lo: Math.min(c.kcal.min, c.kcal.max),
-      hi: Math.max(c.kcal.min, c.kcal.max),
-      tol: kcalTol,
-    },
-    protein: macroBound(c.protein, macroTol),
-    carbs: macroBound(c.carbs, macroTol),
-    fats: macroBound(c.fats, macroTol),
-  };
+  const bounds = makeBounds(c);
   const kcalCeiling = bounds.kcal.hi + bounds.kcal.tol;
   const macroCeil = {
     protein: bounds.protein.hi + bounds.protein.tol,
@@ -268,6 +291,16 @@ export function solveOrders(
     const items = byRestaurant.get(restaurant)!.slice().sort(compareItems);
     const ids = items.map(itemId);
     const n = items.length;
+    // An item may be doubled only if it has no size variants on the menu
+    // (2× small fries is really a large fries; 2× 4 strips is the 8 strips).
+    const groupSize = new Map<string, number>();
+    for (const f of foods) {
+      if (f.restaurant_name !== restaurant) continue;
+      groupSize.set(f.variant_group, (groupSize.get(f.variant_group) ?? 0) + 1);
+    }
+    const canDouble = items.map(
+      (f) => c.allowDoubles && DOUBLE_OK.has(f.category) && groupSize.get(f.variant_group) === 1,
+    );
     // Per anchor (last = highest-kcal index), the best few per tier.
     const exactByAnchor = new Map<number, Candidate[]>();
     const closeByAnchor = new Map<number, Candidate[]>();
@@ -276,11 +309,14 @@ export function solveOrders(
     const groups: string[] = [];
     let sets = 0;
     let mains = 0;
+    let extras = 0;
     let substantial = 0;
 
     const evaluate = (k: number, p: number, cb: number, fa: number) => {
       scanned++;
       if (substantial === 0) return;
+      // An add-on (extra patty, bacon) goes on a burger, not next to fries.
+      if (extras > 0 && mains === 0) return;
       const totals: OrderTotals = { kcal: k, protein: p, carbs: cb, fats: fa };
       let close = false;
       for (const d of DIMS) {
@@ -289,26 +325,19 @@ export function solveOrders(
         if (Math.abs(dev) > bounds[d].tol) return;
         close = true;
       }
-      let centre = 0;
-      for (const d of DIMS) {
-        const b = bounds[d];
-        if (Number.isFinite(b.lo) && Number.isFinite(b.hi)) {
-          centre += Math.abs(totals[d] - (b.lo + b.hi) / 2) / Math.max(b.hi - b.lo, 1);
-        }
-      }
       const idx = path.slice();
       const cand: Candidate = {
         idx,
         totals,
         p100: Math.round((p / k) * 100 * 1e6) / 1e6,
-        centre: Math.round(centre * 1e6) / 1e6,
+        fit: fitScore(totals, bounds),
         key: `${restaurant}::${idx.map((i) => ids[i]).sort(compareStr).join(" + ")}`,
       };
       const anchor = idx[idx.length - 1]!;
       const bucket = close ? closeByAnchor : exactByAnchor;
       let arr = bucket.get(anchor);
       if (!arr) bucket.set(anchor, (arr = []));
-      insertCapped(arr, cand, c.perAnchor);
+      insertCapped(arr, cand, c.perAnchor, rank);
     };
 
     const dfs = (start: number, k: number, p: number, cb: number, fa: number) => {
@@ -323,9 +352,16 @@ export function solveOrders(
         if (np > macroCeil.protein || ncb > macroCeil.carbs || nfa > macroCeil.fats) {
           continue;
         }
-        if (groups.includes(it.variant_group)) continue;
+        if (groups.includes(it.variant_group)) {
+          // Only a straight repeat of the previous pick (path is non-decreasing),
+          // and at most twice.
+          const last = path.length - 1;
+          const repeat = path[last] === i && path[last - 1] !== i;
+          if (!repeat || !canDouble[i]) continue;
+        }
         const isSet = it.category === "set";
         const isMain = it.category === "main";
+        const isExtra = it.category === "extra";
         // A set meal stands alone: no second set, no extra main alongside it.
         if (isSet && (sets > 0 || mains > 0)) continue;
         if (isMain && sets > 0) continue;
@@ -334,15 +370,17 @@ export function solveOrders(
         groups.push(it.variant_group);
         if (isSet) sets++;
         if (isMain) mains++;
+        if (isExtra) extras++;
         if (isSubstantial(it)) substantial++;
 
         evaluate(nk, np, ncb, nfa);
-        if (path.length < c.maxItems) dfs(i + 1, nk, np, ncb, nfa);
+        if (path.length < c.maxItems) dfs(canDouble[i] ? i : i + 1, nk, np, ncb, nfa);
 
         path.pop();
         groups.pop();
         if (isSet) sets--;
         if (isMain) mains--;
+        if (isExtra) extras--;
         if (isSubstantial(it)) substantial--;
       }
     };
@@ -369,6 +407,73 @@ export function solveOrders(
     scanned,
     infeasibleReason: null,
   };
+}
+
+function makeBounds(c: OrderConstraints): Record<Dim, Bound> {
+  const kcalTol = c.allowClose ? c.kcalTol : 0;
+  const macroTol = c.allowClose ? c.macroTol : 0;
+  return {
+    kcal: {
+      lo: Math.min(c.kcal.min, c.kcal.max),
+      hi: Math.max(c.kcal.min, c.kcal.max),
+      tol: kcalTol,
+    },
+    protein: macroBound(c.protein, macroTol),
+    carbs: macroBound(c.carbs, macroTol),
+    fats: macroBound(c.fats, macroTol),
+  };
+}
+
+/**
+ * How far an order sits from the targets. Inside a range: distance from its
+ * centre as a fraction of its width. A one-sided bound (min / max) costs
+ * nothing once met. Outside any bound: 1 + the miss as a fraction of the
+ * tolerance, so every near miss ranks behind every exact match.
+ */
+function fitScore(t: OrderTotals, bounds: Record<Dim, Bound>): number {
+  let s = 0;
+  for (const d of DIMS) {
+    const b = bounds[d];
+    const dev = deviation(t[d], b);
+    if (dev !== 0) {
+      s += 1 + Math.abs(dev) / Math.max(b.tol, 1);
+    } else if (Number.isFinite(b.lo) && Number.isFinite(b.hi)) {
+      s += Math.abs(t[d] - (b.lo + b.hi) / 2) / Math.max(b.hi - b.lo, 1);
+    }
+  }
+  return Math.round(s * 1e6) / 1e6;
+}
+
+/**
+ * Build an order from a hand-picked list of items (a shared link), scored
+ * against the constraints: "exact" when every bound is met, else "close" with
+ * the misses in `deviations`. Null for an empty list.
+ */
+export function orderFromItems(
+  items: readonly OrderItem[],
+  c: OrderConstraints,
+): Order | null {
+  if (items.length === 0) return null;
+  const restaurant = items[0]!.restaurant_name;
+  const totals: OrderTotals = { kcal: 0, protein: 0, carbs: 0, fats: 0 };
+  for (const it of items) {
+    totals.kcal += it.kcal;
+    totals.protein += it.protein;
+    totals.carbs += it.carbs;
+    totals.fats += it.fats;
+  }
+  const bounds = makeBounds({ ...c, allowClose: false });
+  const sorted = items.slice().sort(compareItems);
+  const ids = sorted.map(itemId);
+  const cand: Candidate = {
+    idx: sorted.map((_, i) => i),
+    totals,
+    p100: totals.kcal > 0 ? totals.protein / totals.kcal * 100 : 0,
+    fit: fitScore(totals, bounds),
+    key: `${restaurant}::${ids.slice().sort(compareStr).join(" + ")}`,
+  };
+  const exact = DIMS.every((d) => deviation(totals[d], bounds[d]) === 0);
+  return toOrder(cand, sorted, restaurant, exact ? "exact" : "close", bounds);
 }
 
 function toOrder(

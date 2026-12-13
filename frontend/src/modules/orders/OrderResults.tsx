@@ -1,4 +1,4 @@
-import { AlertTriangle, Inbox, Ban } from "lucide-react";
+import { AlertTriangle, Inbox, Ban, Link2 } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/Stat";
@@ -6,16 +6,17 @@ import { RestaurantBadge } from "@/components/RestaurantBadge";
 import { OutdatedTag } from "@/components/OutdatedTag";
 import { cn, formatInt, formatNumber } from "@/lib/utils";
 
-import type { Dim, Order, SolveResult } from "./solver";
+import { itemId, type Dim, type Order, type OrderItem, type SolveResult } from "./solver";
 
 interface Props {
   result: SolveResult | undefined;
   isLoading: boolean;
   isFetching: boolean;
   error: Error | null;
+  onShare?: (order: Order) => void;
 }
 
-export function OrderResults({ result, isLoading, isFetching, error }: Props) {
+export function OrderResults({ result, isLoading, isFetching, error, onShare }: Props) {
   if (error) {
     return (
       <EmptyState
@@ -56,7 +57,7 @@ export function OrderResults({ result, isLoading, isFetching, error }: Props) {
       ) : null}
 
       {result.exact.length > 0 ? (
-        <OrderList orders={result.exact} />
+        <OrderList orders={result.exact} onShare={onShare} />
       ) : (
         <p className="brutal-border bg-card px-4 py-3 text-sm font-semibold">
           No exact matches. The closest orders are below.
@@ -74,18 +75,26 @@ export function OrderResults({ result, isLoading, isFetching, error }: Props) {
               {result.close.length}
             </span>
           </div>
-          <OrderList orders={result.close} offset={result.exact.length} />
+          <OrderList orders={result.close} offset={result.exact.length} onShare={onShare} />
         </section>
       ) : null}
     </div>
   );
 }
 
-function OrderList({ orders, offset = 0 }: { orders: Order[]; offset?: number }) {
+function OrderList({
+  orders,
+  offset = 0,
+  onShare,
+}: {
+  orders: Order[];
+  offset?: number;
+  onShare?: (order: Order) => void;
+}) {
   return (
     <ul className="space-y-2 md:space-y-2.5">
       {orders.map((o, i) => (
-        <OrderCard key={o.key} order={o} rank={offset + i + 1} />
+        <OrderCard key={o.key} order={o} rank={offset + i + 1} onShare={onShare} />
       ))}
     </ul>
   );
@@ -98,22 +107,59 @@ const DIM_LABEL: Record<Dim, { label: string; unit: string }> = {
   fats: { label: "fats", unit: "g" },
 };
 
-function OrderCard({ order, rank }: { order: Order; rank: number }) {
+/** Collapse a doubled item into one line with a quantity. */
+function groupItems(items: OrderItem[]): { item: OrderItem; qty: number }[] {
+  const out: { item: OrderItem; qty: number }[] = [];
+  for (const it of items) {
+    const prev = out[out.length - 1];
+    if (prev && itemId(prev.item) === itemId(it)) prev.qty++;
+    else out.push({ item: it, qty: 1 });
+  }
+  return out;
+}
+
+export function OrderCard({
+  order,
+  rank,
+  onShare,
+  as: Tag = "li",
+}: {
+  order: Order;
+  /** Null hides the rank column. */
+  rank: number | null;
+  onShare?: (order: Order) => void;
+  as?: "li" | "div";
+}) {
   const { totals } = order;
   const close = order.tier === "close";
   const devs = Object.entries(order.deviations) as [Dim, number][];
   const missed = (d: Dim) => order.deviations[d] !== undefined;
 
   return (
-    <li className={cn("brutal-border brutal-shadow-hover bg-card", close && "border-dashed")}>
+    <Tag className={cn("brutal-border brutal-shadow-hover bg-card", close && "border-dashed")}>
       <div className="flex flex-col md:flex-row md:items-stretch">
-        <div className="hidden w-12 shrink-0 items-center justify-center border-r border-border bg-foreground font-mono text-lg font-bold text-primary dark:bg-primary/15 md:flex">
-          {String(rank).padStart(2, "0")}
-        </div>
+        {rank != null ? (
+          <div className="hidden w-12 shrink-0 items-center justify-center border-r border-border bg-foreground font-mono text-lg font-bold text-primary dark:bg-primary/15 md:flex">
+            {String(rank).padStart(2, "0")}
+          </div>
+        ) : null}
 
         <div className="min-w-0 flex-1 border-b border-border p-3 md:border-b-0 md:border-r md:px-4">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <RestaurantBadge name={order.restaurant_name} size="sm" />
+            <span className="flex min-w-0 items-center gap-1.5">
+              <RestaurantBadge name={order.restaurant_name} size="sm" />
+              {onShare ? (
+                <button
+                  type="button"
+                  onClick={() => onShare(order)}
+                  aria-label="Copy link to this order"
+                  title="Copy link to this order"
+                  className="flex h-6 w-6 items-center justify-center text-muted-foreground hover:text-foreground"
+                >
+                  <Link2 className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </span>
             {devs.length > 0 ? (
               <span className="flex flex-wrap justify-end gap-1">
                 {devs.map(([d, v]) => (
@@ -130,13 +176,16 @@ function OrderCard({ order, rank }: { order: Order; rank: number }) {
             ) : null}
           </div>
           <ol className="space-y-1">
-            {order.items.map((it) => (
+            {groupItems(order.items).map(({ item: it, qty }) => (
               <li
-                key={`${it.food_name}|${it.size ?? ""}`}
+                key={itemId(it)}
                 className="flex items-baseline justify-between gap-3 text-sm"
               >
                 <span className="flex min-w-0 items-baseline gap-2">
                   <span className="min-w-0 truncate">
+                    {qty > 1 ? (
+                      <span className="mr-1 font-mono font-bold text-primary">{qty}×</span>
+                    ) : null}
                     <span className="font-bold">{it.food_name}</span>
                     {it.size ? (
                       <span className="text-xs text-muted-foreground"> · {it.size}</span>
@@ -145,7 +194,7 @@ function OrderCard({ order, rank }: { order: Order; rank: number }) {
                   {it.outdated ? <OutdatedTag /> : null}
                 </span>
                 <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
-                  {formatInt(it.kcal)} kcal · {formatNumber(it.protein)} g P
+                  {formatInt(it.kcal * qty)} kcal · {formatNumber(it.protein * qty)} g P
                 </span>
               </li>
             ))}
@@ -189,7 +238,7 @@ function OrderCard({ order, rank }: { order: Order; rank: number }) {
           />
         </div>
       </div>
-    </li>
+    </Tag>
   );
 }
 

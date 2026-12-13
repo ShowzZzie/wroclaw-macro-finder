@@ -127,6 +127,12 @@ export function OrderFilters({ values, onChange, restaurants, restaurantsLoading
             />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <ToggleRow
+                label="2× same item"
+                title="Allow an item twice in one order (only items that come in a single size)"
+                checked={values.allowDoubles}
+                onChange={(v) => set("allowDoubles", v)}
+              />
+              <ToggleRow
                 label="Drinks"
                 checked={values.includeDrinks}
                 onChange={(v) => set("includeDrinks", v)}

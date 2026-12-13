@@ -18,7 +18,9 @@ import unicodedata
 from pathlib import Path
 from typing import Literal, get_args
 
-Category = Literal["main", "side", "snack", "dessert", "drink", "sauce", "set"]
+Category = Literal[
+    "main", "side", "snack", "dessert", "drink", "sauce", "extra", "set"
+]
 CATEGORIES: frozenset[str] = frozenset(get_args(Category))
 
 OVERRIDES_CSV = (
@@ -78,8 +80,7 @@ _RULES: list[tuple[Category, re.Pattern[str]]] = [
             r"h&h bbq",
             r"light mayo",
             r"majo\w*",
-            # Add-ons and toppings live in the same bucket: never a meal alone.
-            r"extra",
+            # Sweet add-ons and toppings live in the same bucket: never a meal alone.
             r"dodatek",
             r"topping\w*",
             r"syrop\w*",
@@ -89,6 +90,11 @@ _RULES: list[tuple[Category, re.Pattern[str]]] = [
             r"saszetk\w*",
             r"miod",
         ),
+    ),
+    (
+        # Paid burger add-ons ("Extra wołowina"): only ever on top of a main.
+        "extra",
+        _rx(r"extra"),
     ),
     (
         "drink",

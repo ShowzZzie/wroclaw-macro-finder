@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CONSTRAINTS,
   infeasibilityReason,
+  orderFromItems,
   solveOrders,
   type Category,
   type OrderConstraints,
@@ -87,8 +88,17 @@ describe("solveOrders", () => {
       }),
     );
     for (const o of r.exact) {
-      const groups = o.items.map((i) => i.variant_group);
-      expect(new Set(groups).size).toBe(groups.length);
+      // A group may repeat only as a double of one item, never as two sizes.
+      const byGroup = new Map<string, Set<string>>();
+      for (const i of o.items) {
+        const ids = byGroup.get(i.variant_group) ?? new Set<string>();
+        ids.add(i.food_name);
+        byGroup.set(i.variant_group, ids);
+      }
+      for (const ids of byGroup.values()) expect(ids.size).toBe(1);
+      expect(o.items.filter((i) => i.variant_group === "chicken bowl")).toHaveLength(
+        o.items.some((i) => i.variant_group === "chicken bowl") ? 1 : 0,
+      );
     }
     expect(r.exact.some((o) => o.key.includes("Chicken Bowl Large|"))).toBe(true);
   });
@@ -199,5 +209,90 @@ describe("solveOrders", () => {
     const r = solveOrders(FOODS, c);
     expect(r.infeasibleReason).not.toBeNull();
     expect(r.exact).toHaveLength(0);
+  });
+
+  it("allows a single-size item twice, never a sized one or a set", () => {
+    const base = C({
+      kcal: { min: 0, max: 2000 },
+      protein: { mode: "off", min: 0, max: 0 },
+      allowClose: false,
+      restaurant: "B",
+      perAnchor: 100,
+      limit: 1000,
+    });
+    const doubles = (r: ReturnType<typeof solveOrders>) =>
+      r.exact.filter((o) => new Set(o.items.map((i) => i.food_name)).size < o.items.length);
+    const on = doubles(solveOrders(FOODS, base));
+    expect(on.some((o) => o.items.filter((i) => i.food_name === "Turkey Sub").length === 2)).toBe(true);
+    for (const o of on) {
+      const counts = new Map<string, number>();
+      for (const i of o.items) counts.set(i.food_name, (counts.get(i.food_name) ?? 0) + 1);
+      expect(Math.max(...counts.values())).toBeLessThanOrEqual(2);
+    }
+    expect(doubles(solveOrders(FOODS, { ...base, allowDoubles: false }))).toHaveLength(0);
+
+    const a = doubles(solveOrders(FOODS, { ...base, restaurant: "A" }));
+    for (const o of a) {
+      const dup = o.items.find((i, k) => o.items.findIndex((j) => j.food_name === i.food_name) !== k)!;
+      expect(dup.variant_group).not.toBe("chicken bowl");
+      expect(dup.category).not.toBe("set");
+    }
+  });
+
+  it("only adds an extra (bare patty) on top of a main", () => {
+    const foods = [
+      item("M", "Side Salad", 40, 2, { category: "side" }),
+      item("M", "Beef Patty", 250, 21, { category: "extra" }),
+      item("M", "Cheeseburger", 300, 16),
+    ];
+    const r = solveOrders(
+      foods,
+      C({
+        kcal: { min: 0, max: 2000 },
+        protein: { mode: "off", min: 0, max: 0 },
+        includeSauces: true,
+        allowDoubles: false,
+        perAnchor: 100,
+        limit: 1000,
+      }),
+    );
+    const sets = r.exact.map((o) => o.items.map((i) => i.food_name).sort().join("+"));
+    expect(sets).not.toContain("Beef Patty+Side Salad");
+    expect(sets).not.toContain("Beef Patty");
+    expect(sets).toContain("Beef Patty+Cheeseburger");
+  });
+
+  it("sorts by the chosen mode", () => {
+    const base = C({
+      kcal: { min: 300, max: 900 },
+      protein: { mode: "off", min: 0, max: 0 },
+      allowClose: false,
+      restaurant: "B",
+      perAnchor: 100,
+      limit: 1000,
+    });
+    const by = (sort: OrderConstraints["sort"]) => solveOrders(FOODS, { ...base, sort }).exact;
+    const kc = by("kcal").map((o) => o.totals.kcal);
+    expect(kc).toEqual([...kc].sort((a, b) => a - b));
+    const pr = by("protein").map((o) => o.totals.protein);
+    expect(pr).toEqual([...pr].sort((a, b) => b - a));
+    const fa = by("fats").map((o) => o.totals.fats);
+    expect(fa).toEqual([...fa].sort((a, b) => a - b));
+    // Closest to goal: the 600 kcal centre of 300–900 wins.
+    const fit = by("fit");
+    const dist = fit.map((o) => Math.abs(o.totals.kcal - 600));
+    expect(dist).toEqual([...dist].sort((a, b) => a - b));
+  });
+
+  it("scores a hand-picked order", () => {
+    const c = C({ kcal: { min: 600, max: 800 }, protein: { mode: "min", min: 40, max: 0 } });
+    const steak = FOODS.find((f) => f.food_name === "Steak Sub")!;
+    const cookie = FOODS.find((f) => f.food_name === "Cookie")!;
+    const o = orderFromItems([cookie, steak], c)!;
+    expect(o.totals.kcal).toBe(720);
+    expect(o.tier).toBe("close");
+    expect(o.deviations.protein).toBe(-3);
+    expect(o.items[0]!.food_name).toBe("Steak Sub");
+    expect(orderFromItems([], c)).toBeNull();
   });
 });

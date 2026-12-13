@@ -34,21 +34,24 @@ MAX Burgers,Blueberry Blizz,drink
 MAX Burgers,Passion Pop,drink
 MAX Burgers,Strawberry Breeze,drink
 MAX Burgers,Very Berry,drink
-McDonald's,Bekon,sauce
+McDonald's,Bekon,extra
 McDonald's,Cebula czerwona,sauce
 McDonald's,Cebula świeża,sauce
 McDonald's,Grzanki w saszetce,sauce
-McDonald's,Jajko sadzone,sauce
-McDonald's,Kurczak panierowany,sauce
-McDonald's,Mięso wieprzowe,sauce
+McDonald's,Jajko sadzone,extra
+McDonald's,Kurczak panierowany,extra
+McDonald's,Mięso wieprzowe,extra
 McDonald's,Pikle,sauce
 McDonald's,Pomidor,sauce
 McDonald's,Rukola,sauce
 McDonald's,Sałata lodowa krojona,sauce
-McDonald's,Ser cheddar topiony,sauce
+McDonald's,Ser cheddar topiony,extra
+McDonald's,Burger wołowy 4:1,extra
 McDonald's,Sałatka,side
 McDonald's,Kubuś Mus,snack
 McDonald's,Soczyste jabłuszka,snack
 Pizza Hut,Gałka lodów śmietankowych,dessert
 Shrimp House,1/2 BUŁKI,side
 Subway,Honey Mustard Veggie,main
+KFC,3 x Hot Wings i sos Spicy Carolina z prażoną cebulą,main
+KFC,5 x Hot Wings i sos Spicy Carolina z prażoną cebulą,main

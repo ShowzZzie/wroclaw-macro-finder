@@ -15,6 +15,7 @@ const CATEGORIES: ReadonlySet<string> = new Set<Category>([
   "dessert",
   "drink",
   "sauce",
+  "extra",
   "set",
 ]);
 
