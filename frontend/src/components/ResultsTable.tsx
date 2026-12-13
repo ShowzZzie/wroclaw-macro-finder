@@ -77,7 +77,7 @@ export function ResultsTable({
             {/* Mobile: stacked. Desktop: single row */}
             <div className="flex flex-col md:flex-row md:items-stretch">
               {/* Rank */}
-              <div className="hidden w-12 shrink-0 items-center justify-center border-r border-border bg-foreground font-mono text-lg font-bold text-primary dark:bg-primary/15 dark:text-primary md:flex">
+              <div className="hidden w-12 shrink-0 items-center justify-center border-r border-border bg-rank font-mono text-lg font-bold text-rank-foreground md:flex">
                 {String(idx + 1).padStart(2, "0")}
               </div>
 

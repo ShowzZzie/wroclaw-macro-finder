@@ -30,37 +30,70 @@
     --ink: 0 0% 10%;
     --ink-foreground: 74 90% 60%;
 
+    --rank: 0 0% 10%;
+    --rank-foreground: 74 90% 60%;
+
+    /* Macro stat tiles (tailwind red-50/rose-600, amber-100/700, sky-100/700). */
+    --tile-kcal: 0 86% 97%;
+    --tile-kcal-foreground: 347 77% 50%;
+    --tile-protein: 74 90% 60%;
+    --tile-protein-foreground: 0 0% 10%;
+    --tile-fats: 48 96% 89%;
+    --tile-fats-foreground: 26 90% 37%;
+    --tile-carbs: 204 94% 94%;
+    --tile-carbs-foreground: 201 96% 32%;
+    --tile-score: 0 0% 10%;
+    --tile-score-foreground: 74 90% 60%;
+
     --brutalist-shadow: 4px 4px 0 hsl(0 0% 10%);
     --brutalist-shadow-hover: 6px 6px 0 hsl(0 0% 10%);
     --brutalist-border: 3px solid hsl(0 0% 10%);
   }
 
   .dark {
-    --background: 0 0% 7%;
-    --foreground: 0 0% 96%;
-    --card: 0 0% 12%;
-    --card-foreground: 0 0% 96%;
-    --popover: 0 0% 12%;
-    --popover-foreground: 0 0% 96%;
-    --primary: 74 85% 58%;
-    --primary-foreground: 0 0% 8%;
-    --secondary: 0 0% 17%;
-    --secondary-foreground: 0 0% 96%;
-    --muted: 0 0% 17%;
-    --muted-foreground: 0 0% 70%;
-    --accent: 338 80% 62%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 72% 58%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 42%;
-    --input: 0 0% 42%;
-    --ring: 74 85% 58%;
-    --ink: 74 85% 58%;
-    --ink-foreground: 0 0% 8%;
+    /* Dark: cool blue-black base, three surface layers, warm off-white
+       text, saturated lime/pink accents. Macro tiles are jewel-toned
+       blocks (not alpha tints over grey, which went muddy). */
+    --background: 230 22% 6%;
+    --foreground: 48 33% 96%;
+    --card: 230 18% 10%;
+    --card-foreground: 48 33% 96%;
+    --popover: 230 18% 12%;
+    --popover-foreground: 48 33% 96%;
+    --primary: 76 95% 58%;
+    --primary-foreground: 230 25% 7%;
+    --secondary: 230 16% 16%;
+    --secondary-foreground: 48 33% 96%;
+    --muted: 230 16% 15%;
+    --muted-foreground: 230 15% 72%;
+    --accent: 333 95% 65%;
+    --accent-foreground: 230 25% 7%;
+    --destructive: 2 90% 66%;
+    --destructive-foreground: 230 25% 7%;
+    --border: 230 14% 34%;
+    --input: 230 14% 48%;
+    --ring: 76 95% 58%;
+    --ink: 76 95% 58%;
+    --ink-foreground: 230 25% 7%;
+    --rank: 230 24% 5%;
+    --rank-foreground: 76 95% 58%;
 
-    --brutalist-shadow: 4px 4px 0 hsl(0 0% 0%);
-    --brutalist-shadow-hover: 6px 6px 0 hsl(0 0% 0%);
-    --brutalist-border: 3px solid hsl(0 0% 42%);
+    --tile-kcal: 344 58% 17%;
+    --tile-kcal-foreground: 350 100% 76%;
+    --tile-protein: 78 52% 14%;
+    --tile-protein-foreground: 76 95% 62%;
+    --tile-fats: 36 62% 14%;
+    --tile-fats-foreground: 43 100% 64%;
+    --tile-carbs: 205 64% 16%;
+    --tile-carbs-foreground: 196 100% 72%;
+    --tile-score: 76 95% 58%;
+    --tile-score-foreground: 230 25% 7%;
+
+    /* Black offsets vanish on a near-black page; a lifted slate slab
+       keeps the brutalist depth readable. */
+    --brutalist-shadow: 4px 4px 0 hsl(230 16% 20%);
+    --brutalist-shadow-hover: 6px 6px 0 hsl(230 16% 24%);
+    --brutalist-border: 3px solid hsl(var(--border));
   }
 }
 
