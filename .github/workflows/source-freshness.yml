@@ -64,7 +64,11 @@ jobs:
             echo "Baseline unchanged."
           else
             git commit -m "data: update source freshness baseline"
-            git push
+            # main may have moved while the check ran: replay on top.
+            for i in 1 2 3; do
+              git pull --rebase origin "${GITHUB_REF_NAME}" && git push && break
+              sleep 5
+            done
           fi
 
       - name: Open, update or close the freshness issue
