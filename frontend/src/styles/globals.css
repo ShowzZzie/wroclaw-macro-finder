@@ -32,6 +32,9 @@
 
     --rank: 0 0% 10%;
     --rank-foreground: 74 90% 60%;
+    --hero: 74 90% 60%;
+    --hero-foreground: 0 0% 10%;
+    --hero-title: 0 0% 10%;
 
     /* Macro stat tiles (tailwind red-50/rose-600, amber-100/700, sky-100/700). */
     --tile-kcal: 0 86% 97%;
@@ -60,34 +63,42 @@
     --card-foreground: 48 33% 96%;
     --popover: 230 18% 12%;
     --popover-foreground: 48 33% 96%;
-    --primary: 76 95% 58%;
+    --primary: 80 62% 62%;
     --primary-foreground: 230 25% 7%;
     --secondary: 230 16% 16%;
     --secondary-foreground: 48 33% 96%;
     --muted: 230 16% 15%;
     --muted-foreground: 230 15% 72%;
-    --accent: 333 95% 65%;
+    --accent: 338 78% 68%;
     --accent-foreground: 230 25% 7%;
     --destructive: 2 90% 66%;
     --destructive-foreground: 230 25% 7%;
     --border: 230 14% 34%;
     --input: 230 14% 48%;
-    --ring: 76 95% 58%;
-    --ink: 76 95% 58%;
+    --ring: 80 62% 62%;
+    --ink: 80 62% 62%;
     --ink-foreground: 230 25% 7%;
     --rank: 230 24% 5%;
-    --rank-foreground: 76 95% 58%;
+    --rank-foreground: 80 62% 62%;
 
-    --tile-kcal: 344 58% 17%;
-    --tile-kcal-foreground: 350 100% 76%;
-    --tile-protein: 78 52% 14%;
-    --tile-protein-foreground: 76 95% 62%;
-    --tile-fats: 36 62% 14%;
-    --tile-fats-foreground: 43 100% 64%;
-    --tile-carbs: 205 64% 16%;
-    --tile-carbs-foreground: 196 100% 72%;
-    --tile-score: 76 95% 58%;
-    --tile-score-foreground: 230 25% 7%;
+    /* Macro tiles: one neutral raised surface, colour lives in the
+       numbers. Dark-tinted fills read as muddy maroon/olive/brown. */
+    --tile-kcal: 230 17% 13%;
+    --tile-kcal-foreground: 350 90% 74%;
+    --tile-protein: 230 17% 13%;
+    --tile-protein-foreground: 80 70% 66%;
+    --tile-fats: 230 17% 13%;
+    --tile-fats-foreground: 40 92% 64%;
+    --tile-carbs: 230 17% 13%;
+    --tile-carbs-foreground: 199 90% 70%;
+    --tile-score: 230 17% 17%;
+    --tile-score-foreground: 80 70% 66%;
+
+    /* Header: a dark slab with the title in lime, instead of a full
+       neon fill. */
+    --hero: 230 18% 11%;
+    --hero-foreground: 48 33% 96%;
+    --hero-title: 80 62% 62%;
 
     /* Black offsets vanish on a near-black page; a lifted slate slab
        keeps the brutalist depth readable. */

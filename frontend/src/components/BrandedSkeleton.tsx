@@ -4,7 +4,7 @@ export function BrandedSkeleton() {
   return (
     <div className="container py-6 md:py-8">
       {/* Header skeleton */}
-      <div className="brutal-border brutal-shadow mb-4 bg-primary px-5 py-5 md:mb-6 md:px-7 md:py-6">
+      <div className="brutal-border brutal-shadow mb-4 bg-hero px-5 py-5 md:mb-6 md:px-7 md:py-6">
         <Skeleton className="h-7 w-56 rounded-none bg-foreground/10 md:h-8" />
         <Skeleton className="mt-2 h-4 w-40 rounded-none bg-foreground/10" />
       </div>
