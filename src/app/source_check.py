@@ -93,7 +93,7 @@ DISCOVERY: dict[str, Discovery] = {
         render=True,
     ),
     "Sushi Corner": Discovery(
-        "https://sushicorner.pl/",
+        "https://sushicorner.pl/makro-alergeny/",
         r"makro.*\.pdf",
     ),
     "Taco Bell": Discovery(

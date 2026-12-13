@@ -7,8 +7,6 @@ name: Source freshness
 on:
   schedule:
     - cron: "0 6 * * 1" # Mondays 06:00 UTC (07:00 Warsaw)
-  push: # TEMP: test run from the feature branch; remove before merge
-    branches: [claude/project-thread-ootqhe]
   workflow_dispatch:
     inputs:
       update_baseline:
@@ -70,7 +68,6 @@ jobs:
           fi
 
       - name: Open, update or close the freshness issue
-        if: github.event_name != 'push'
         run: |
           gh label create "$LABEL" --color FBCA04 \
             --description "Nutrition source changed or broke" 2>/dev/null || true
