@@ -21,6 +21,7 @@ import { EstimatedTag } from "@/components/EstimatedTag";
 import { cn, formatInt, formatNumber } from "@/lib/utils";
 
 import { suggestOrders } from "./data";
+import { NameTip } from "./NameTip";
 import {
   itemId,
   itemKey,
@@ -180,7 +181,9 @@ const DIM_LABEL: Record<Dim, { label: string; unit: string }> = {
 
 /** "2× 9 McNuggets® · 150 g": the whole name, for tooltips. */
 function fullName(it: OrderItem, qty = 1): string {
-  return `${qty > 1 ? `${qty}× ` : ""}${it.food_name}${it.size ? ` · ${it.size}` : ""}`;
+  // Non-breaking spaces keep "· 222 g" together when the tooltip wraps.
+  const size = it.size ? `\u00a0· ${it.size.replace(/ /g, "\u00a0")}` : "";
+  return `${qty > 1 ? `${qty}× ` : ""}${it.food_name}${size}`;
 }
 
 /** The tile's sort arrow, when results are sorted by its metric. */
@@ -321,23 +324,26 @@ export function OrderCard({
                       {marked.has(itemId(it)) ? <Check className="h-3 w-3" /> : null}
                     </button>
                   ) : null}
-                  <span
-                    title={fullName(it, qty)}
+                  <NameTip
+                    label={fullName(it, qty)}
                     className={cn(
-                      "min-w-0 break-words",
+                      "flex min-w-0 items-baseline",
                       swapping && marked.has(itemId(it)) && "text-muted-foreground line-through",
                     )}
                   >
                     {qty > 1 ? (
-                      <span className="mr-1.5 inline-block bg-ink px-1 font-mono text-xs font-bold text-ink-foreground">
+                      <span className="mr-1.5 inline-block shrink-0 bg-ink px-1 font-mono text-xs font-bold text-ink-foreground">
                         {qty}×
                       </span>
                     ) : null}
-                    <span className="font-bold">{it.food_name}</span>
+                    <span className="truncate font-bold">{it.food_name}</span>
                     {it.size ? (
-                      <span className="text-xs text-muted-foreground"> · {it.size}</span>
+                      <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                        {"\u00a0· "}
+                        {it.size}
+                      </span>
                     ) : null}
-                  </span>
+                  </NameTip>
                   {it.estimated ? <EstimatedTag /> : null}
                   {it.outdated ? <OutdatedTag /> : null}
                   {actions && !swapping ? <ItemActions item={it} actions={actions} /> : null}
@@ -457,7 +463,7 @@ function SwapPanel({
                     <span className={cn(kept.has(itemId(it)) ? "text-muted-foreground" : "font-bold")}>
                       {qty > 1 ? `${qty}× ` : ""}
                       {it.food_name}
-                      {it.size ? ` · ${it.size}` : ""}
+                      {it.size ? <span className="whitespace-nowrap">{` · ${it.size}`}</span> : null}
                     </span>
                   </span>
                 ))}
