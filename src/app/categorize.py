@@ -18,9 +18,7 @@ import unicodedata
 from pathlib import Path
 from typing import Literal, get_args
 
-Category = Literal[
-    "main", "side", "snack", "dessert", "drink", "sauce", "extra", "set"
-]
+Category = Literal["main", "side", "snack", "dessert", "drink", "sauce", "extra", "set"]
 CATEGORIES: frozenset[str] = frozenset(get_args(Category))
 
 OVERRIDES_CSV = (
