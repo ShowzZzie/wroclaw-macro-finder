@@ -31,4 +31,5 @@ data/macros_*.csv
 
 # Defensive: keep root /public/ ignored. We don't use it (Vercel builds to
 # frontend/dist), but some legacy tooling occasionally drops files here.
-/public/
+/public/source_report.md
+source_snapshot.current.json
