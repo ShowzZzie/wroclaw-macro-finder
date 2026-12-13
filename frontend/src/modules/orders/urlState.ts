@@ -110,7 +110,7 @@ export function decodeState(
     if (Number.isFinite(m)) c.macroTol = m!;
   }
   const n = Number(q.get("n"));
-  if (n === 1 || n === 2 || n === 3) c.maxItems = n;
+  if (n === 1 || n === 2 || n === 3 || n === 4 || n === 5) c.maxItems = n;
   const flag = (k: string, cur: boolean) => (q.has(k) ? q.get(k) === "1" : cur);
   c.allowDoubles = flag("dbl", c.allowDoubles);
   c.includeDrinks = flag("drinks", c.includeDrinks);

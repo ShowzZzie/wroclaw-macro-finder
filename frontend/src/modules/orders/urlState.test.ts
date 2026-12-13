@@ -16,7 +16,7 @@ describe("urlState", () => {
       protein: { mode: "range", min: 40, max: 55 },
       fats: { mode: "max", min: 0, max: 20 },
       allowClose: false,
-      maxItems: 2,
+      maxItems: 5,
       allowDoubles: false,
       sort: "fit",
       includeSauces: true,

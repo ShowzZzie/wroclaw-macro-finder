@@ -342,4 +342,53 @@ describe("solveOrders", () => {
     );
     expect([...r.exact, ...r.close].some((o) => o.items.some((i) => i.food_name === "Jalapenos"))).toBe(false);
   });
+
+  it("builds 4–5 item orders and still finds every ≤3 item order", () => {
+    const foods: OrderItem[] = [];
+    for (let i = 0; i < 60; i++) foods.push(item("Z", `Bite ${i}`, 100 + i * 3, 6 + (i % 7)));
+    const base = C({
+      kcal: { min: 500, max: 700 },
+      protein: { mode: "off", min: 0, max: 0 },
+      allowClose: false,
+      allowDoubles: false,
+      perAnchor: 1e6,
+      perRestaurant: 1e6,
+      limit: 1e6,
+    });
+    const three = solveOrders(foods, { ...base, maxItems: 3 }).exact.map((o) => o.key);
+    const five = solveOrders(foods, { ...base, maxItems: 5 });
+    const keys = new Set(five.exact.map((o) => o.key));
+    for (const k of three) expect(keys.has(k)).toBe(true);
+    const sizes = new Set(five.exact.map((o) => o.items.length));
+    expect(sizes.has(4)).toBe(true);
+    expect(sizes.has(5)).toBe(true);
+    for (const o of five.exact) expect(o.items.length).toBeLessThanOrEqual(5);
+  });
+
+  it("caps drinks at one and sauces / add-ons at two per order", () => {
+    const foods = [
+      item("D", "Burger", 400, 25),
+      ...[1, 2, 3].map((i) => item("D", `Cola ${i}`, 60, 0, { category: "drink" })),
+      ...[1, 2, 3].map((i) => item("D", `Dip ${i}`, 40, 0, { category: "sauce" })),
+    ];
+    const r = solveOrders(
+      foods,
+      C({
+        kcal: { min: 0, max: 2000 },
+        protein: { mode: "off", min: 0, max: 0 },
+        maxItems: 5,
+        includeDrinks: true,
+        includeSauces: true,
+        allowDoubles: false,
+        perAnchor: 1000,
+        perRestaurant: 1000,
+        limit: 1000,
+      }),
+    );
+    for (const o of [...r.exact, ...r.close]) {
+      expect(o.items.filter((i) => i.category === "drink").length).toBeLessThanOrEqual(1);
+      expect(o.items.filter((i) => i.category === "sauce").length).toBeLessThanOrEqual(2);
+    }
+    expect(r.exact.some((o) => o.items.length === 4)).toBe(true);
+  });
 });

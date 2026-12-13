@@ -37,10 +37,12 @@ const MODES: ReadonlyArray<{ value: BoundMode; label: string }> = [
   { value: "range", label: "Range" },
 ];
 
-const ITEM_COUNTS: ReadonlyArray<{ value: 1 | 2 | 3; label: string }> = [
+const ITEM_COUNTS: ReadonlyArray<{ value: OrderConstraints["maxItems"]; label: string }> = [
   { value: 1, label: "1" },
   { value: 2, label: "≤2" },
   { value: 3, label: "≤3" },
+  { value: 4, label: "≤4" },
+  { value: 5, label: "≤5" },
 ];
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -74,7 +76,7 @@ export function OrderFilters({ values, onChange, restaurants, restaurantsLoading
 
       <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:gap-3">
         <FilterBox>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center md:flex-col md:items-stretch">
             <div className="min-w-0 flex-1 space-y-1.5">
               <BoxLabel>Restaurant</BoxLabel>
               <RestaurantPicker
@@ -84,7 +86,7 @@ export function OrderFilters({ values, onChange, restaurants, restaurantsLoading
                 onSelect={(r) => set("restaurant", r)}
               />
             </div>
-            <div className="space-y-1.5 sm:w-36">
+            <div className="space-y-1.5 sm:w-44 md:w-full">
               <BoxLabel>Items per order</BoxLabel>
               <Segmented
                 label="Items per order"

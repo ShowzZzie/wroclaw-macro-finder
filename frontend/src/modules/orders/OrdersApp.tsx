@@ -223,7 +223,7 @@ export default function OrdersApp() {
                 Order Builder
               </h1>
               <p className="mt-0.5 hidden text-sm font-medium opacity-80 md:block md:text-base">
-                1–3 items from one restaurant that hit your targets.
+                1–5 items from one restaurant that hit your targets.
               </p>
             </div>
             <div className="hidden md:block">

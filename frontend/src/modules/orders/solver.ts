@@ -7,15 +7,7 @@
  * diversified top list. Same input (in any order) → same output.
  */
 
-export type Category =
-  | "main"
-  | "side"
-  | "snack"
-  | "dessert"
-  | "drink"
-  | "sauce"
-  | "extra"
-  | "set";
+export type Category = "main" | "side" | "snack" | "dessert" | "drink" | "sauce" | "extra" | "set";
 
 export interface OrderItem {
   restaurant_name: string;
@@ -39,7 +31,14 @@ export type BoundMode = "off" | "min" | "max" | "range";
 /** How results are ordered within each tier. */
 export type SortMode = "density" | "fit" | "protein" | "kcal" | "fats" | "carbs";
 
-export const SORT_MODES: readonly SortMode[] = ["density", "fit", "protein", "kcal", "fats", "carbs"];
+export const SORT_MODES: readonly SortMode[] = [
+  "density",
+  "fit",
+  "protein",
+  "kcal",
+  "fats",
+  "carbs",
+];
 
 export interface MacroBound {
   mode: BoundMode;
@@ -56,7 +55,7 @@ export interface OrderConstraints {
   allowClose: boolean;
   kcalTol: number;
   macroTol: number;
-  maxItems: 1 | 2 | 3;
+  maxItems: 1 | 2 | 3 | 4 | 5;
   /** Allow the same item twice (only items that come in a single size). */
   allowDoubles: boolean;
   sort: SortMode;
@@ -208,6 +207,10 @@ function compareItems(a: OrderItem, b: OrderItem): number {
  */
 export const NEGLIGIBLE_KCAL = 15;
 
+/** Per-order caps: one drink, two sauces / add-ons. */
+const MAX_DRINKS = 1;
+const MAX_CONDIMENTS = 2;
+
 function isEligible(f: OrderItem, c: OrderConstraints): boolean {
   if (f.macro_suspect || !(f.kcal >= NEGLIGIBLE_KCAL)) return false;
   if (f.outdated && !c.includeOutdated) return false;
@@ -229,10 +232,61 @@ const DOUBLE_OK: ReadonlySet<Category> = new Set<Category>([
   "extra",
 ]);
 
+/* ── Shortlist for big orders ───────────────────────────────── */
+
+/**
+ * 4–5 item orders explode combinatorially (100M+ combos with drinks and
+ * sauces on). Above 3 items, each restaurant's search runs over its most
+ * promising items only: the best by the sort's per-kcal measure, with
+ * separate small quotas for drinks and sauces / add-ons. Pins always stay.
+ */
+const SHORTLIST = { food: 36, drink: 6, condiment: 8 } as const;
+
+function shortlist(
+  items: readonly OrderItem[],
+  c: OrderConstraints,
+  pinned: ReadonlySet<string>,
+): OrderItem[] {
+  const score = (f: OrderItem): number => {
+    switch (c.sort) {
+      case "fats":
+        return -f.fats / f.kcal;
+      case "carbs":
+        return -f.carbs / f.kcal;
+      default:
+        return f.protein / f.kcal;
+    }
+  };
+  const bucketOf = (f: OrderItem): keyof typeof SHORTLIST =>
+    f.category === "drink"
+      ? "drink"
+      : f.category === "sauce" || f.category === "extra"
+        ? "condiment"
+        : "food";
+  const buckets: Record<keyof typeof SHORTLIST, OrderItem[]> = {
+    food: [],
+    drink: [],
+    condiment: [],
+  };
+  const keep: OrderItem[] = [];
+  for (const f of items) {
+    if (pinned.has(itemKey(f))) keep.push(f);
+    else buckets[bucketOf(f)].push(f);
+  }
+  for (const b of Object.keys(buckets) as (keyof typeof SHORTLIST)[]) {
+    const ranked = buckets[b].sort(
+      (x, y) => score(y) - score(x) || compareStr(itemKey(x), itemKey(y)),
+    );
+    keep.push(...ranked.slice(0, SHORTLIST[b]));
+  }
+  return keep;
+}
+
 /* ── Ranking ────────────────────────────────────────────────── */
 
 interface Candidate {
-  idx: number[];
+  /** Items in pick order (kcal ascending; the anchor is last). */
+  picked: OrderItem[];
   totals: OrderTotals;
   p100: number;
   /** Distance from the targets: 0 = dead centre of every range. */
@@ -256,7 +310,7 @@ function makeRanker(sort: SortMode): Ranker {
   }[sort];
   return (a, b) =>
     primary(a, b) ||
-    a.idx.length - b.idx.length ||
+    a.picked.length - b.picked.length ||
     a.fit - b.fit ||
     b.p100 - a.p100 ||
     compareStr(a.key, b.key);
@@ -273,10 +327,7 @@ function insertCapped(arr: Candidate[], cand: Candidate, cap: number, rank: Rank
 
 /* ── Solver ─────────────────────────────────────────────────── */
 
-export function solveOrders(
-  foods: readonly OrderItem[],
-  c: OrderConstraints,
-): SolveResult {
+export function solveOrders(foods: readonly OrderItem[], c: OrderConstraints): SolveResult {
   const rank = makeRanker(c.sort ?? "density");
   const infeasible = infeasibilityReason(c);
   if (infeasible) {
@@ -319,15 +370,12 @@ export function solveOrders(
   }
 
   const restaurants = [...byRestaurant.keys()].sort(compareStr);
-  type Ranked = { cand: Candidate; items: OrderItem[]; restaurant: string };
+  type Ranked = { cand: Candidate; restaurant: string };
   const allExact: Ranked[] = [];
   const allClose: Ranked[] = [];
   let scanned = 0;
 
   for (const restaurant of restaurants) {
-    const items = byRestaurant.get(restaurant)!.slice().sort(compareItems);
-    const ids = items.map(itemId);
-    const n = items.length;
     // An item may be doubled only if it has no size variants on the menu
     // (2× small fries is really a large fries; 2× 4 strips is the 8 strips).
     const groupSize = new Map<string, number>();
@@ -335,106 +383,158 @@ export function solveOrders(
       if (f.restaurant_name !== restaurant) continue;
       groupSize.set(f.variant_group, (groupSize.get(f.variant_group) ?? 0) + 1);
     }
-    const isPinned = items.map((f) => pinned.has(itemKey(f)));
-    const pinsHere = isPinned.filter(Boolean).length;
-    const canDouble = items.map(
-      (f) => c.allowDoubles && DOUBLE_OK.has(f.category) && groupSize.get(f.variant_group) === 1,
-    );
-    // Per anchor (last = highest-kcal index), the best few per tier.
-    const exactByAnchor = new Map<number, Candidate[]>();
-    const closeByAnchor = new Map<number, Candidate[]>();
+    // Per anchor (the highest-kcal item), the best few per tier.
+    const exactByAnchor = new Map<string, Candidate[]>();
+    const closeByAnchor = new Map<string, Candidate[]>();
 
-    const path: number[] = [];
-    const groups: string[] = [];
-    let sets = 0;
-    let mains = 0;
-    let extras = 0;
-    let substantial = 0;
-    let pinsIn = 0;
+    /** Every combination of minLen..maxLen picks from `items`. */
+    const search = (pool: readonly OrderItem[], minLen: number, maxLen: number) => {
+      const items = pool.slice().sort(compareItems);
+      const ids = items.map(itemId);
+      const n = items.length;
+      const isPinned = items.map((f) => pinned.has(itemKey(f)));
+      const pinsHere = isPinned.filter(Boolean).length;
+      const canDouble = items.map(
+        (f) => c.allowDoubles && DOUBLE_OK.has(f.category) && groupSize.get(f.variant_group) === 1,
+      );
+      const path: number[] = [];
+      const groups: string[] = [];
+      let sets = 0;
+      let mains = 0;
+      let extras = 0;
+      let substantial = 0;
+      let pinsIn = 0;
+      let drinks = 0;
+      let condiments = 0;
 
-    const evaluate = (k: number, p: number, cb: number, fa: number) => {
-      scanned++;
-      if (pinsIn < pinsHere) return;
-      if (substantial === 0) return;
-      // An add-on (extra patty, bacon) goes on a burger, not next to fries.
-      if (extras > 0 && mains === 0) return;
-      const totals: OrderTotals = { kcal: k, protein: p, carbs: cb, fats: fa };
-      let close = false;
-      for (const d of DIMS) {
-        const dev = deviation(totals[d], bounds[d]);
-        if (dev === 0) continue;
-        if (Math.abs(dev) > bounds[d].tol) return;
-        close = true;
-      }
-      const idx = path.slice();
-      const cand: Candidate = {
-        idx,
-        totals,
-        p100: Math.round((p / k) * 100 * 1e6) / 1e6,
-        fit: fitScore(totals, bounds),
-        key: `${restaurant}::${idx.map((i) => ids[i]).sort(compareStr).join(" + ")}`,
+      const evaluate = (k: number, p: number, cb: number, fa: number) => {
+        scanned++;
+        if (path.length < minLen) return;
+        if (pinsIn < pinsHere) return;
+        if (substantial === 0) return;
+        // An add-on (extra patty, bacon) goes on a burger, not next to fries.
+        if (extras > 0 && mains === 0) return;
+        const totals: OrderTotals = { kcal: k, protein: p, carbs: cb, fats: fa };
+        let close = false;
+        for (const d of DIMS) {
+          const dev = deviation(totals[d], bounds[d]);
+          if (dev === 0) continue;
+          if (Math.abs(dev) > bounds[d].tol) return;
+          close = true;
+        }
+        const cand: Candidate = {
+          picked: path.map((i) => items[i]!),
+          totals,
+          p100: Math.round((p / k) * 100 * 1e6) / 1e6,
+          fit: fitScore(totals, bounds),
+          key: `${restaurant}::${path
+            .map((i) => ids[i])
+            .sort(compareStr)
+            .join(" + ")}`,
+        };
+        const anchor = ids[path[path.length - 1]!]!;
+        const bucket = close ? closeByAnchor : exactByAnchor;
+        let arr = bucket.get(anchor);
+        if (!arr) bucket.set(anchor, (arr = []));
+        insertCapped(arr, cand, c.perAnchor, rank);
       };
-      const anchor = idx[idx.length - 1]!;
-      const bucket = close ? closeByAnchor : exactByAnchor;
-      let arr = bucket.get(anchor);
-      if (!arr) bucket.set(anchor, (arr = []));
-      insertCapped(arr, cand, c.perAnchor, rank);
+
+      // Fractional-knapsack bound for macro minimums: with `budget` kcal left,
+      // the best a dim can still gain is budget × the densest remaining item
+      // (and no more than slots × the richest one). Suffix maxima over the
+      // kcal-sorted items make that O(1) per node.
+      const MACROS: readonly MacroKey[] = ["protein", "carbs", "fats"];
+      const need = MACROS.filter((d) => Number.isFinite(bounds[d].lo)).map((d) => {
+        const dens = new Float64Array(n + 1);
+        const most = new Float64Array(n + 1);
+        for (let i = n - 1; i >= 0; i--) {
+          const v = items[i]![d];
+          dens[i] = Math.max(dens[i + 1]!, v / items[i]!.kcal);
+          most[i] = Math.max(most[i + 1]!, v);
+        }
+        return { d, floor: bounds[d].lo - bounds[d].tol, dens, most };
+      });
+      const hopeless = (start: number, k: number, totals: Record<MacroKey, number>) => {
+        const slots = maxLen - path.length;
+        const budget = kcalCeiling - k;
+        for (const { d, floor, dens, most } of need) {
+          const gain = Math.min(budget * dens[start]!, slots * most[start]!);
+          if (totals[d] + gain < floor) return true;
+        }
+        return false;
+      };
+
+      const dfs = (start: number, k: number, p: number, cb: number, fa: number) => {
+        if (need.length > 0 && hopeless(start, k, { protein: p, carbs: cb, fats: fa })) return;
+        for (let i = start; i < n; i++) {
+          const it = items[i]!;
+          const nk = k + it.kcal;
+          // Items are sorted by kcal: every later one overshoots as well.
+          if (nk > kcalCeiling) break;
+          const np = p + it.protein;
+          const ncb = cb + it.carbs;
+          const nfa = fa + it.fats;
+          if (np > macroCeil.protein || ncb > macroCeil.carbs || nfa > macroCeil.fats) {
+            continue;
+          }
+          if (groups.includes(it.variant_group)) {
+            // Only a straight repeat of the previous pick (path is non-decreasing),
+            // and at most twice.
+            const last = path.length - 1;
+            const repeat = path[last] === i && path[last - 1] !== i;
+            if (!repeat || !canDouble[i]) continue;
+          }
+          const isSet = it.category === "set";
+          const isMain = it.category === "main";
+          const isExtra = it.category === "extra";
+          // A set meal stands alone: no second set, no extra main alongside it.
+          if (isSet && (sets > 0 || mains > 0)) continue;
+          if (isMain && sets > 0) continue;
+          // Real orders carry one drink and a couple of dips at most; this also
+          // keeps 4–5 item searches fast (807 drinks would multiply everything).
+          const isDrink = it.category === "drink";
+          const isCondiment = it.category === "sauce" || it.category === "extra";
+          if (isDrink && drinks >= MAX_DRINKS) continue;
+          if (isCondiment && condiments >= MAX_CONDIMENTS) continue;
+
+          path.push(i);
+          groups.push(it.variant_group);
+          if (isSet) sets++;
+          if (isMain) mains++;
+          if (isExtra) extras++;
+          if (isDrink) drinks++;
+          if (isCondiment) condiments++;
+          if (isSubstantial(it)) substantial++;
+          // Count each pinned item once (a doubled pin is still one pin).
+          const newPin = isPinned[i] && path[path.length - 2] !== i;
+          if (newPin) pinsIn++;
+
+          evaluate(nk, np, ncb, nfa);
+          if (path.length < maxLen) dfs(canDouble[i] ? i : i + 1, nk, np, ncb, nfa);
+
+          path.pop();
+          groups.pop();
+          if (isSet) sets--;
+          if (isMain) mains--;
+          if (isExtra) extras--;
+          if (isDrink) drinks--;
+          if (isCondiment) condiments--;
+          if (isSubstantial(it)) substantial--;
+          if (newPin) pinsIn--;
+        }
+      };
+      dfs(0, 0, 0, 0, 0);
     };
 
-    const dfs = (start: number, k: number, p: number, cb: number, fa: number) => {
-      for (let i = start; i < n; i++) {
-        const it = items[i]!;
-        const nk = k + it.kcal;
-        // Items are sorted by kcal: every later one overshoots as well.
-        if (nk > kcalCeiling) break;
-        const np = p + it.protein;
-        const ncb = cb + it.carbs;
-        const nfa = fa + it.fats;
-        if (np > macroCeil.protein || ncb > macroCeil.carbs || nfa > macroCeil.fats) {
-          continue;
-        }
-        if (groups.includes(it.variant_group)) {
-          // Only a straight repeat of the previous pick (path is non-decreasing),
-          // and at most twice.
-          const last = path.length - 1;
-          const repeat = path[last] === i && path[last - 1] !== i;
-          if (!repeat || !canDouble[i]) continue;
-        }
-        const isSet = it.category === "set";
-        const isMain = it.category === "main";
-        const isExtra = it.category === "extra";
-        // A set meal stands alone: no second set, no extra main alongside it.
-        if (isSet && (sets > 0 || mains > 0)) continue;
-        if (isMain && sets > 0) continue;
+    const all = byRestaurant.get(restaurant)!;
+    // Up to 3 items: the whole menu. 4–5 items: a shortlist (see shortlist()).
+    search(all, 1, Math.min(c.maxItems, 3));
+    if (c.maxItems >= 4) search(shortlist(all, c, pinned), 4, c.maxItems);
 
-        path.push(i);
-        groups.push(it.variant_group);
-        if (isSet) sets++;
-        if (isMain) mains++;
-        if (isExtra) extras++;
-        if (isSubstantial(it)) substantial++;
-        // Count each pinned item once (a doubled pin is still one pin).
-        const newPin = isPinned[i] && path[path.length - 2] !== i;
-        if (newPin) pinsIn++;
-
-        evaluate(nk, np, ncb, nfa);
-        if (path.length < c.maxItems) dfs(canDouble[i] ? i : i + 1, nk, np, ncb, nfa);
-
-        path.pop();
-        groups.pop();
-        if (isSet) sets--;
-        if (isMain) mains--;
-        if (isExtra) extras--;
-        if (isSubstantial(it)) substantial--;
-        if (newPin) pinsIn--;
-      }
-    };
-    dfs(0, 0, 0, 0, 0);
-
-    const finish = (bucket: Map<number, Candidate[]>): Ranked[] => {
+    const finish = (bucket: Map<string, Candidate[]>): Ranked[] => {
       const flat = [...bucket.values()].flat().sort(rank);
       const capped = c.restaurant == null ? flat.slice(0, c.perRestaurant) : flat;
-      return capped.map((cand) => ({ cand, items, restaurant }));
+      return capped.map((cand) => ({ cand, restaurant }));
     };
     allExact.push(...finish(exactByAnchor));
     allClose.push(...finish(closeByAnchor));
@@ -444,7 +544,7 @@ export function solveOrders(
     list
       .sort((a, b) => rank(a.cand, b.cand))
       .slice(0, c.limit)
-      .map((r) => toOrder(r.cand, r.items, r.restaurant, tier, bounds));
+      .map((r) => toOrder(r.cand, r.restaurant, tier, bounds));
 
   return {
     exact: top(allExact, "exact"),
@@ -494,10 +594,7 @@ function fitScore(t: OrderTotals, bounds: Record<Dim, Bound>): number {
  * against the constraints: "exact" when every bound is met, else "close" with
  * the misses in `deviations`. Null for an empty list.
  */
-export function orderFromItems(
-  items: readonly OrderItem[],
-  c: OrderConstraints,
-): Order | null {
+export function orderFromItems(items: readonly OrderItem[], c: OrderConstraints): Order | null {
   if (items.length === 0) return null;
   const restaurant = items[0]!.restaurant_name;
   const totals: OrderTotals = { kcal: 0, protein: 0, carbs: 0, fats: 0 };
@@ -511,19 +608,18 @@ export function orderFromItems(
   const sorted = items.slice().sort(compareItems);
   const ids = sorted.map(itemId);
   const cand: Candidate = {
-    idx: sorted.map((_, i) => i),
+    picked: sorted,
     totals,
-    p100: totals.kcal > 0 ? totals.protein / totals.kcal * 100 : 0,
+    p100: totals.kcal > 0 ? (totals.protein / totals.kcal) * 100 : 0,
     fit: fitScore(totals, bounds),
     key: `${restaurant}::${ids.slice().sort(compareStr).join(" + ")}`,
   };
   const exact = DIMS.every((d) => deviation(totals[d], bounds[d]) === 0);
-  return toOrder(cand, sorted, restaurant, exact ? "exact" : "close", bounds);
+  return toOrder(cand, restaurant, exact ? "exact" : "close", bounds);
 }
 
 function toOrder(
   cand: Candidate,
-  items: OrderItem[],
   restaurant: string,
   tier: Tier,
   bounds: Record<Dim, Bound>,
@@ -534,7 +630,7 @@ function toOrder(
     if (dev !== 0) deviations[d] = Math.round(dev * 10) / 10;
   }
   // Present items biggest-first (the anchor leads).
-  const orderItems = cand.idx.map((i) => items[i]!).reverse();
+  const orderItems = cand.picked.slice().reverse();
   return {
     key: cand.key,
     restaurant_name: restaurant,
