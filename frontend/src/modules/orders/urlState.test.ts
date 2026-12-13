@@ -21,6 +21,9 @@ describe("urlState", () => {
       sort: "fit",
       includeSauces: true,
       restaurant: "McDonald's",
+      pinned: ["McDonald's::Big Mac®|"],
+      banned: ["McDonald's::Frytki Małe|", "McDonald's::Sałatka|"],
+      bannedRestaurants: ["KFC"],
     };
     const order = { restaurant: "McDonald's", ids: ["Hamburger|", "Hamburger|", "Frytki Małe|"] };
     const hash = encodeState(c, order);

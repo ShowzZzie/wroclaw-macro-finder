@@ -1,4 +1,4 @@
-import { AlertTriangle, Inbox, Ban, Link2 } from "lucide-react";
+import { AlertTriangle, Inbox, Ban, EyeOff, Link2, Pin, PinOff } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/Stat";
@@ -6,7 +6,15 @@ import { RestaurantBadge } from "@/components/RestaurantBadge";
 import { OutdatedTag } from "@/components/OutdatedTag";
 import { cn, formatInt, formatNumber } from "@/lib/utils";
 
-import { itemId, type Dim, type Order, type OrderItem, type SolveResult } from "./solver";
+import { itemId, itemKey, type Dim, type Order, type OrderItem, type SolveResult } from "./solver";
+
+/** Per-item and per-restaurant actions shown on each card. */
+export interface CardActions {
+  pinned: ReadonlySet<string>;
+  onTogglePin: (item: OrderItem) => void;
+  onBan: (item: OrderItem) => void;
+  onBanRestaurant: (restaurant: string) => void;
+}
 
 interface Props {
   result: SolveResult | undefined;
@@ -14,9 +22,10 @@ interface Props {
   isFetching: boolean;
   error: Error | null;
   onShare?: (order: Order) => void;
+  actions?: CardActions;
 }
 
-export function OrderResults({ result, isLoading, isFetching, error, onShare }: Props) {
+export function OrderResults({ result, isLoading, isFetching, error, onShare, actions }: Props) {
   if (error) {
     return (
       <EmptyState
@@ -43,7 +52,11 @@ export function OrderResults({ result, isLoading, isFetching, error, onShare }: 
       <EmptyState
         icon={<Inbox className="h-5 w-5 text-muted-foreground" />}
         title="No orders match"
-        description="Widen the kcal range, relax a macro, allow close matches or more items per order."
+        description={
+          actions && actions.pinned.size > 0
+            ? "Nothing fits around your pinned items. Unpin one, widen the kcal range or allow more items per order."
+            : "Widen the kcal range, relax a macro, allow close matches or more items per order."
+        }
       />
     );
   }
@@ -57,7 +70,7 @@ export function OrderResults({ result, isLoading, isFetching, error, onShare }: 
       ) : null}
 
       {result.exact.length > 0 ? (
-        <OrderList orders={result.exact} onShare={onShare} />
+        <OrderList orders={result.exact} onShare={onShare} actions={actions} />
       ) : (
         <p className="brutal-border bg-card px-4 py-3 text-sm font-semibold">
           No exact matches. The closest orders are below.
@@ -75,7 +88,12 @@ export function OrderResults({ result, isLoading, isFetching, error, onShare }: 
               {result.close.length}
             </span>
           </div>
-          <OrderList orders={result.close} offset={result.exact.length} onShare={onShare} />
+          <OrderList
+            orders={result.close}
+            offset={result.exact.length}
+            onShare={onShare}
+            actions={actions}
+          />
         </section>
       ) : null}
     </div>
@@ -86,15 +104,23 @@ function OrderList({
   orders,
   offset = 0,
   onShare,
+  actions,
 }: {
   orders: Order[];
   offset?: number;
   onShare?: (order: Order) => void;
+  actions?: CardActions;
 }) {
   return (
     <ul className="space-y-2 md:space-y-2.5">
       {orders.map((o, i) => (
-        <OrderCard key={o.key} order={o} rank={offset + i + 1} onShare={onShare} />
+        <OrderCard
+          key={o.key}
+          order={o}
+          rank={offset + i + 1}
+          onShare={onShare}
+          actions={actions}
+        />
       ))}
     </ul>
   );
@@ -122,12 +148,14 @@ export function OrderCard({
   order,
   rank,
   onShare,
+  actions,
   as: Tag = "li",
 }: {
   order: Order;
   /** Null hides the rank column. */
   rank: number | null;
   onShare?: (order: Order) => void;
+  actions?: CardActions;
   as?: "li" | "div";
 }) {
   const { totals } = order;
@@ -158,6 +186,14 @@ export function OrderCard({
                 >
                   <Link2 className="h-3.5 w-3.5" />
                 </button>
+              ) : null}
+              {actions ? (
+                <IconButton
+                  label={`Hide ${order.restaurant_name}`}
+                  onClick={() => actions.onBanRestaurant(order.restaurant_name)}
+                >
+                  <EyeOff className="h-3.5 w-3.5" />
+                </IconButton>
               ) : null}
             </span>
             {devs.length > 0 ? (
@@ -192,6 +228,7 @@ export function OrderCard({
                     ) : null}
                   </span>
                   {it.outdated ? <OutdatedTag /> : null}
+                  {actions ? <ItemActions item={it} actions={actions} /> : null}
                 </span>
                 <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
                   {formatInt(it.kcal * qty)} kcal · {formatNumber(it.protein * qty)} g P
@@ -239,6 +276,54 @@ export function OrderCard({
         </div>
       </div>
     </Tag>
+  );
+}
+
+function IconButton({
+  label,
+  onClick,
+  active = false,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  active?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      aria-pressed={active}
+      title={label}
+      className={cn(
+        "flex h-6 w-6 shrink-0 items-center justify-center hover:text-foreground",
+        active ? "bg-foreground text-primary hover:text-primary" : "text-muted-foreground",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function ItemActions({ item, actions }: { item: OrderItem; actions: CardActions }) {
+  const pinned = actions.pinned.has(itemKey(item));
+  return (
+    <span className="flex shrink-0 items-center self-center">
+      <IconButton
+        label={pinned ? `Unpin ${item.food_name}` : `Always include ${item.food_name}`}
+        active={pinned}
+        onClick={() => actions.onTogglePin(item)}
+      >
+        {pinned ? <PinOff className="h-3 w-3" /> : <Pin className="h-3 w-3" />}
+      </IconButton>
+      {pinned ? null : (
+        <IconButton label={`Never use ${item.food_name} (any size)`} onClick={() => actions.onBan(item)}>
+          <Ban className="h-3 w-3" />
+        </IconButton>
+      )}
+    </span>
   );
 }
 
