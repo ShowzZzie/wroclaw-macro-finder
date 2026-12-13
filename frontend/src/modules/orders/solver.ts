@@ -27,6 +27,8 @@ export interface OrderItem {
   category: Category;
   variant_group: string;
   macro_suspect: boolean;
+  /** No longer in the chain's current nutrition source (likely off the menu). */
+  outdated: boolean;
 }
 
 export type MacroKey = "protein" | "carbs" | "fats";
@@ -51,6 +53,8 @@ export interface OrderConstraints {
   maxItems: 1 | 2 | 3;
   includeDrinks: boolean;
   includeSauces: boolean;
+  /** Also build orders from items dropped from the chain's current source. */
+  includeOutdated: boolean;
   /** null = every restaurant (each order still comes from one). */
   restaurant: string | null;
   /** Max orders returned per tier. */
@@ -72,6 +76,7 @@ export const DEFAULT_CONSTRAINTS: OrderConstraints = {
   maxItems: 3,
   includeDrinks: false,
   includeSauces: false,
+  includeOutdated: false,
   restaurant: null,
   limit: 30,
   perAnchor: 2,
@@ -174,6 +179,7 @@ function compareItems(a: OrderItem, b: OrderItem): number {
 
 function isEligible(f: OrderItem, c: OrderConstraints): boolean {
   if (f.macro_suspect || !(f.kcal > 0)) return false;
+  if (f.outdated && !c.includeOutdated) return false;
   if (f.category === "drink" && !c.includeDrinks) return false;
   if (f.category === "sauce" && !c.includeSauces) return false;
   return true;

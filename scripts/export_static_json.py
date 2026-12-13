@@ -21,22 +21,24 @@ def main() -> None:
             f.protein_in_portion AS protein,
             f.fats_in_portion  AS fats,
             f.carbs_in_portion AS carbs,
-            r.name             AS restaurant_name
+            r.name             AS restaurant_name,
+            f.obsolete         AS outdated
         FROM food f
         JOIN restaurant r ON f.restaurant_id = r.id
-        WHERE f.obsolete = 0
         ORDER BY r.name, f.food_name
         """
     ).fetchall()
     conn.close()
 
-    data = [dict(r) for r in rows]
+    # `outdated`: no longer in the chain's current source; hidden by default in the UI.
+    data = [{**dict(r), "outdated": bool(r["outdated"])} for r in rows]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(
         json.dumps(data, ensure_ascii=False),
         encoding="utf-8",
     )
-    print(f"Exported {len(data)} foods → {OUT}")
+    n_out = sum(d["outdated"] for d in data)
+    print(f"Exported {len(data)} foods ({n_out} outdated) → {OUT}")
 
 
 if __name__ == "__main__":

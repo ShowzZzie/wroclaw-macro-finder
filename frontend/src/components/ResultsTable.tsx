@@ -3,7 +3,8 @@ import { Inbox, AlertTriangle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/Stat";
 import { RestaurantBadge } from "@/components/RestaurantBadge";
-import { formatInt, formatNumber } from "@/lib/utils";
+import { OutdatedTag } from "@/components/OutdatedTag";
+import { cn, formatInt, formatNumber } from "@/lib/utils";
 import type { FoodSearchResult, SortDir, SortKey } from "@/api/client";
 
 interface ResultsTableProps {
@@ -61,7 +62,10 @@ export function ResultsTable({
         {rows.map((row, idx) => (
           <li
             key={`${row.restaurant_name}-${row.food_name}-${row.size ?? ""}-${idx}`}
-            className="brutal-border brutal-shadow-hover bg-card"
+            className={cn(
+              "brutal-border brutal-shadow-hover bg-card",
+              row.outdated && "opacity-60",
+            )}
           >
             {/* Mobile: stacked. Desktop: single row */}
             <div className="flex flex-col md:flex-row md:items-stretch">
@@ -78,8 +82,11 @@ export function ResultsTable({
                   showName={false}
                 />
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-bold md:text-base">
-                    {row.food_name}
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-sm font-bold md:text-base">
+                      {row.food_name}
+                    </span>
+                    {row.outdated ? <OutdatedTag /> : null}
                   </div>
                   <div className="truncate text-[11px] text-muted-foreground md:text-xs">
                     {row.restaurant_name}

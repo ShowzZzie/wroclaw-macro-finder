@@ -221,9 +221,60 @@ def test_merge_macro_rows_replaces_touched_only() -> None:
         ]
     }
     merged = merge_macro_rows(existing, incoming)
-    assert any(r["food_name"] == "keep" for r in merged)
-    assert not any(r["food_name"] == "old" for r in merged)
-    assert any(r["food_name"] == "new" for r in merged)
+    by_name = {r["food_name"]: r for r in merged}
+    assert by_name["keep"].get("outdated", "") == ""  # untouched chain
+    assert by_name["new"]["outdated"] == ""
+    # Dropped from B's source: kept, but flagged.
+    assert by_name["old"]["outdated"] == "1"
+
+
+def _row(chain: str, name: str, size: str = "", kcal: float = 100, **kw: str):
+    return {
+        "restaurant_name": chain,
+        "food_name": name,
+        "size": size,
+        "kcal": str(kcal),
+        "protein": "5",
+        "fats": "5",
+        "carbs": "5",
+        **kw,
+    }
+
+
+def _food(chain: str, name: str, size: str | None = None, kcal: float = 100):
+    return FoodRow(
+        restaurant_name=chain,
+        food_name=name,
+        size=size,
+        kcal=kcal,
+        protein=5,
+        fats=5,
+        carbs=5,
+    )
+
+
+def test_merge_revives_outdated_row_that_returns_to_source() -> None:
+    existing = [_row("B", "Promo Burger", outdated="1")]
+    merged = merge_macro_rows(existing, {"B": [_food("B", "Promo Burger", kcal=120)]})
+    assert len(merged) == 1
+    assert merged[0]["outdated"] == ""
+    assert merged[0]["kcal"] == "120.0"
+
+
+def test_merge_keeps_size_variants_apart() -> None:
+    existing = [_row("B", "Shake", "300 ml"), _row("B", "Shake", "500 ml")]
+    merged = merge_macro_rows(existing, {"B": [_food("B", "Shake", "300 ml")]})
+    state = {(r["food_name"], r["size"]): r["outdated"] for r in merged}
+    assert state == {("Shake", "300 ml"): "", ("Shake", "500 ml"): "1"}
+
+
+def test_merge_keeps_already_outdated_rows_once() -> None:
+    existing = [_row("B", "Gone", outdated="1"), _row("B", "Here")]
+    merged = merge_macro_rows(existing, {"B": [_food("B", "Here")]})
+    assert [(r["food_name"], r["outdated"]) for r in merged] == [
+        ("Here", ""),
+        ("Gone", "1"),
+    ]
 
 
 def test_merge_dedupes_stale_luca_rows_even_when_not_extracted() -> None:

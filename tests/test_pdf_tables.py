@@ -1,4 +1,9 @@
-from app.macro_extract.pdf_tables import atwater_ok, parse_number, reconcile_kcal
+from app.macro_extract.pdf_tables import (
+    _portion_columns,
+    atwater_ok,
+    parse_number,
+    reconcile_kcal,
+)
 
 
 def test_parse_number_handles_polish_formats():
@@ -42,3 +47,17 @@ def test_validate_rows_skips_kcal_carbs_only_chains():
     )
     assert validate_rows("Some Chain", [bad]) == []
     assert validate_rows("Pan Precel", [bad]) == [bad]
+
+
+def test_portion_columns_found_in_rotated_headers():
+    # KFC 11/2026 prints the sub-headers rotated; pdfplumber reads them reversed.
+    sub = ["", None]
+    for _ in range(8):
+        sub += ["g 001", "/ajcrop noitrop", "/]%[ ]%[\n*SWR *IR"]
+    table = [[None] * len(sub), ["title"] + [None] * (len(sub) - 1), sub]
+    found = _portion_columns(table)
+    assert found is not None
+    header_idx, cols = found
+    assert header_idx == 2
+    assert cols[:2] == [3, 6]
+    assert len(cols) == 8

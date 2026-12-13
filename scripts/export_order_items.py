@@ -2,7 +2,8 @@
 
 Separate from ``export_static_json.py`` on purpose: the item finder's
 ``foods.json`` stays untouched. Adds per-item ``category``, ``variant_group``
-and ``macro_suspect`` (see ``app.categorize``).
+and ``macro_suspect`` (see ``app.categorize``), plus ``outdated`` (item no longer
+in the chain's current source).
 
     python scripts/export_order_items.py            # write + summary
     python scripts/export_order_items.py --list main  # also print one category
@@ -47,10 +48,10 @@ def main() -> None:
             f.protein_in_portion AS protein,
             f.fats_in_portion  AS fats,
             f.carbs_in_portion AS carbs,
-            r.name             AS restaurant_name
+            r.name             AS restaurant_name,
+            f.obsolete         AS outdated
         FROM food f
         JOIN restaurant r ON f.restaurant_id = r.id
-        WHERE f.obsolete = 0
         ORDER BY r.name, f.food_name, f.size
         """
     ).fetchall()
@@ -60,6 +61,7 @@ def main() -> None:
     data = []
     for r in rows:
         item = dict(r)
+        item["outdated"] = bool(item["outdated"])
         item["category"] = categorize(
             item["restaurant_name"], item["food_name"], overrides
         )
@@ -73,7 +75,8 @@ def main() -> None:
     OUT.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
     counts = Counter(d["category"] for d in data)
-    print(f"Exported {len(data)} items → {OUT.relative_to(ROOT)}")
+    n_out = sum(d["outdated"] for d in data)
+    print(f"Exported {len(data)} items ({n_out} outdated) → {OUT.relative_to(ROOT)}")
     print("Categories: " + ", ".join(f"{k}={v}" for k, v in counts.most_common()))
     used = {(d["restaurant_name"], d["food_name"].strip()) for d in data}
     stale = sorted(k for k in overrides if k not in used)

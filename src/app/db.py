@@ -60,6 +60,7 @@ def add_food(
     protein: float,
     fats: float,
     carbs: float,
+    obsolete: bool = False,
 ) -> Food:
     new_food = Food(
         food_name=food_name,
@@ -69,6 +70,7 @@ def add_food(
         protein_in_portion=protein,
         fats_in_portion=fats,
         carbs_in_portion=carbs,
+        obsolete=obsolete,
     )
     session.add(new_food)
     return new_food
@@ -128,6 +130,7 @@ def get_update_create_food(
     protein: float,
     fats: float,
     carbs: float,
+    obsolete: bool = False,
 ):
     query_result = session.exec(
         select(Food).where(
@@ -143,18 +146,26 @@ def get_update_create_food(
             and query_result.fats_in_portion == fats
             and query_result.carbs_in_portion == carbs
         ):
-            query_result.obsolete = False
+            query_result.obsolete = obsolete
             return query_result
         else:
             query_result.kcal_in_portion = kcal
             query_result.protein_in_portion = protein
             query_result.fats_in_portion = fats
             query_result.carbs_in_portion = carbs
-            query_result.obsolete = False
+            query_result.obsolete = obsolete
             return query_result
     else:
         return add_food(
-            session, food_name, size, restaurant_id, kcal, protein, fats, carbs
+            session,
+            food_name,
+            size,
+            restaurant_id,
+            kcal,
+            protein,
+            fats,
+            carbs,
+            obsolete,
         )
 
 
