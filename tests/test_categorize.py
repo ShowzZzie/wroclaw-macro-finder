@@ -117,3 +117,14 @@ def test_macro_suspect() -> None:
     assert macro_suspect(466, 0, 55, 0)  # Pan Precel OCR rows: protein/fat lost
     assert not macro_suspect(441, 31, 43, 16)  # Subway BBQ Chicken & Bacon
     assert not macro_suspect(18, 0, 4, 0)  # tiny values: not judged
+
+
+def test_coffee_chain_drinks_and_savoury_croissants():
+    from app.categorize import categorize
+
+    assert categorize("Starbucks", "Cool Lime Starbucks Refresha™") == "drink"
+    assert categorize("Starbucks", "Caramel Frappuccino®") == "drink"
+    assert categorize("Starbucks", "Croissant Szynka&Gouda") == "main"
+    assert categorize("Starbucks", "Croissant maślany") == "dessert"
+    assert categorize("Costa Coffee", "Croissant z szynką i serem") == "main"
+    assert categorize("Costa Coffee", "Flat black") == "drink"

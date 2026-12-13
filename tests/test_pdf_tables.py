@@ -74,3 +74,28 @@ def test_sushi_corner_splits_rows_merged_into_first_cell():
     # Normal rows pass through untouched.
     row = ["Akari", "591", "1209", "40", "7", "164", "35", "44", "1,4"]
     assert _sushi_corner_lines(row) == [row]
+
+
+def test_starbucks_keeps_only_default_milk_variant():
+    from app.macro_extract.pdf_tables import _sbx_drink_name
+
+    assert _sbx_drink_name("Caffe Latte - z mlekiem 1,5% tł.") == "Caffe Latte"
+    assert _sbx_drink_name("Iced Mocha -z mlekiem 1,5% tł.") == "Iced Mocha"
+    assert _sbx_drink_name("Java Chip Frappuccino® - mleko 1,5% tł.") == (
+        "Java Chip Frappuccino®"
+    )
+    assert _sbx_drink_name("Caffe Latte - z mlekiem 3,2% tł.") is None
+    assert _sbx_drink_name("Mocha - z napojem owsianym") is None
+    assert _sbx_drink_name("Cold Brew") == "Cold Brew"
+
+
+def test_split_stacked_cells_moves_second_value_down():
+    from app.macro_extract.pdf_tables import _split_stacked_cells
+
+    table = [
+        [None, None, "Grande", "1187\n1497", "283\n357"],
+        [None, None, "Venti", None, None],
+    ]
+    out = _split_stacked_cells(table)
+    assert out[0][3:] == ["1187", "283"]
+    assert out[1][3:] == ["1497", "357"]

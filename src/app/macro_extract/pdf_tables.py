@@ -498,6 +498,271 @@ def parse_sushi_corner_pdf(
     return _disambiguate(rows, sections)
 
 
+# --- coffee chains: per-size drink tables -----------------------------------------
+
+_SBX_SIZES = {"Mini": 0, "Short": 1, "Tall": 2, "Grande": 3, "Venti": 4}
+_SBX_SINGLE = {"Single": 0, "Doppio": 1, "Double": 1}
+# "Caffe Latte - z mlekiem 1,5% tł.", "Iced Mocha -z napojem owsianym",
+# "Java Chip Frappuccino® - mleko 3,2% tł."
+_SBX_MILK_RE = re.compile(
+    r"\s*-\s*(?:z\s+)?(?:mlekiem|napojem|mleko)\b(?P<milk>.*)$", re.IGNORECASE
+)
+
+
+def _sbx_drink_name(raw: str) -> str | None:
+    """Base name for the default-milk (1,5 %) or milk-free version; None for the
+    other milk variants, which would multiply every drink by up to 7 rows."""
+    name = clean_name(raw)
+    name = re.sub(r"\s*-\s*(?:Core|Promo)\b.*$", "", name)  # header spill-over
+    m = _SBX_MILK_RE.search(name)
+    if m is None:
+        return name
+    if "1,5" not in m.group("milk"):
+        return None
+    return name[: m.start()].strip()
+
+
+def _split_stacked_cells(table: list[list[Any]]) -> list[list[Any]]:
+    """pdfplumber sometimes stacks two rows' numbers in one cell ('1187\n1497')
+    and leaves the next row's cells empty. Move the second value down."""
+    rows = [list(r) for r in table]
+    for i, row in enumerate(rows[:-1]):
+        nxt = rows[i + 1]
+        for j, cell in enumerate(row):
+            parts = str(cell or "").split("\n")
+            if (
+                len(parts) == 2
+                and all(parse_number(p) is not None for p in parts)
+                and j < len(nxt)
+                and nxt[j] in (None, "")
+            ):
+                row[j], nxt[j] = parts
+    return rows
+
+
+def _sbx_food_rows(doc: Any, restaurant_name: str) -> list[FoodRow]:
+    """'Wartości odżywcze jedzenie' / 'GRAB & GO' pages: per-portion columns are
+    portion g, kcal, kJ, kcal/100g, kJ/100g, then (portion, /100 g) pairs for fat,
+    saturates, carbs, sugars, protein, salt."""
+    rows: list[FoodRow] = []
+    for page in doc.pages:
+        head = (page.extract_text() or "")[:120].lower()
+        if not head.startswith("wartości odżywcze"):
+            continue
+        for table in page.extract_tables():
+            for raw in table:
+                if len(raw) < 16:
+                    continue
+                name = clean_name(str(raw[0] or ""))
+                grams, kcal, kj = (parse_number(raw[i]) for i in (1, 2, 3))
+                fats, carbs, protein = (parse_number(raw[i]) for i in (6, 10, 14))
+                if not name or None in (grams, kcal, fats, carbs, protein):
+                    continue
+                assert kcal is not None and fats is not None
+                assert carbs is not None and protein is not None
+                fixed = reconcile_kcal(kcal, protein, fats, carbs, kj=kj, label=name)
+                if fixed is None:
+                    continue
+                rows.append(
+                    FoodRow(
+                        restaurant_name=restaurant_name,
+                        food_name=_decap(name),
+                        size=f"{grams:g} g",
+                        kcal=fixed,
+                        protein=protein,
+                        fats=fats,
+                        carbs=carbs,
+                    )
+                )
+    return rows
+
+
+def _sbx_drink_rows(doc: Any, restaurant_name: str) -> list[FoodRow]:
+    """'Informacja o wartości odżywczej napojów' pages. Each drink is a block of
+    size rows whose name cell is merged vertically, so pdfplumber puts the name
+    on any one row of the block (and blocks run across page breaks). Blocks are
+    cut where the size order restarts (Venti → Short) and then named."""
+    blocks: list[dict[str, Any]] = []
+    cur: dict[str, Any] | None = None
+    for page in doc.pages:
+        head = (page.extract_text() or "")[:80].lower()
+        if "napoj" not in head and not blocks:
+            continue
+        if any(k in head for k in ("alergen", "składnik", "components")):
+            continue
+        if head.startswith("wartości odżywcze"):
+            continue
+        for table in page.extract_tables():
+            for raw in _split_stacked_cells(table):
+                if len(raw) == 11:  # continuation table without name columns
+                    name_cell, size, nums = None, raw[0], raw[1:]
+                elif len(raw) >= 13:
+                    name_cell, size, nums = raw[0], raw[2], raw[3:]
+                else:
+                    continue
+                size = clean_name(str(size or ""))
+                ranks = _SBX_SIZES if size in _SBX_SIZES else _SBX_SINGLE
+                if size not in ranks:
+                    continue
+                rank = ranks[size]
+                if (
+                    cur is None
+                    or rank <= cur["rank"]
+                    or (name_cell and cur["name"] is not None)
+                ):
+                    cur = {"name": None, "rank": -1, "rows": []}
+                    blocks.append(cur)
+                cur["rank"] = rank
+                if name_cell:
+                    cur["name"] = str(name_cell)
+                cur["rows"].append((size, nums))
+    out: list[FoodRow] = []
+    for block in blocks:
+        if block["name"] is None:
+            continue
+        name = _sbx_drink_name(block["name"])
+        if not name:
+            continue
+        for size, nums in block["rows"]:
+            kj, kcal, fats, _sat, carbs, _sugar, fibre, protein = (
+                parse_number(n) for n in nums[:8]
+            )
+            if kcal is None or kcal < 1 or None in (fats, carbs, protein):
+                continue  # missing data or plain tea
+            assert kcal is not None and fats is not None
+            assert carbs is not None and protein is not None
+            label = f"{name} {size}"
+            fixed = reconcile_kcal(
+                kcal, protein, fats, carbs, fibre, kj=kj, label=label
+            )
+            if fixed is None:
+                continue
+            out.append(
+                FoodRow(
+                    restaurant_name=restaurant_name,
+                    food_name=name,
+                    size=size,
+                    kcal=fixed,
+                    protein=protein,
+                    fats=fats,
+                    carbs=carbs,
+                )
+            )
+    return out
+
+
+def parse_starbucks_pdf(
+    pdf: bytes, restaurant_name: str = "Starbucks"
+) -> list[FoodRow]:
+    """Starbucks PL 'Alergeny i wartości odżywcze' PDF: drinks per size (default
+    1,5 % milk only) plus the food and grab-and-go pages."""
+    with _open_pdf(pdf) as doc:
+        rows = _sbx_drink_rows(doc, restaurant_name) + _sbx_food_rows(
+            doc, restaurant_name
+        )
+    return _disambiguate(rows, [""] * len(rows))
+
+
+_COSTA_SIZES = {
+    "-": ("", 0),
+    "S": ("Small", 1),
+    "M": ("Medium", 2),
+    "L": ("Large", 3),
+    "XL": ("XL", 4),
+}
+_COSTA_DEFAULT_MILK = {"", "-", "uht 2%", "brak mleka"}
+
+
+def _costa_portion(
+    name: str, size: str | None, portion: Sequence[Any], restaurant_name: str
+) -> FoodRow | None:
+    kj, kcal, fats, _sat, carbs, _sugar, protein, _salt = (
+        parse_number(c) for c in portion
+    )
+    if not name or kcal is None or kcal < 1 or None in (fats, carbs, protein):
+        return None  # missing data or plain tea/water
+    assert kcal is not None and fats is not None
+    assert carbs is not None and protein is not None
+    label = f"{name} {size or ''}".strip()
+    fixed = reconcile_kcal(kcal, protein, fats, carbs, kj=kj, label=label)
+    if fixed is None:
+        return None
+    return FoodRow(
+        restaurant_name=restaurant_name,
+        food_name=name,
+        size=size or None,
+        kcal=round(fixed, 1),
+        protein=round(protein, 1),
+        fats=round(fats, 1),
+        carbs=round(carbs, 1),
+    )
+
+
+def parse_costa_pdf(pdf: bytes, restaurant_name: str = "Costa Coffee") -> list[FoodRow]:
+    """Costa PL 'Wartości odżywcze' PDF.
+
+    Drink tables (37 columns): name | size | milk | ml | 8 × per 100 ml | 8 × per
+    portion ('na miejscu') | takeaway block. A drink is a block of rows (sizes ×
+    milks) whose merged name cell lands on any one of its rows, so blocks are cut
+    where the size goes down (L → M) or a second name appears, then named. Only
+    the default milk (UHT 2 %) or milk-free rows are kept. Food table (18
+    columns): name | g | 8 × per 100 g | 8 × per portion. The last page
+    (milks/syrups per 100 ml only) is skipped.
+    """
+    rows: list[FoodRow] = []
+    blocks: list[dict[str, Any]] = []
+    cur: dict[str, Any] | None = None
+    for table in _iter_tables(pdf):
+        width = len(table[0]) if table else 0
+        for raw in table:
+            if width == 18:
+                grams = parse_number(raw[1])
+                row = _costa_portion(
+                    clean_name(str(raw[0] or "")),
+                    f"{grams:g} g" if grams else None,
+                    raw[10:18],
+                    restaurant_name,
+                )
+                if row is not None:
+                    rows.append(row)
+                continue
+            if width < 37:
+                continue
+            code = clean_name(str(raw[1] or ""))
+            if code not in _COSTA_SIZES or parse_number(raw[13]) is None:
+                continue
+            label, rank = _COSTA_SIZES[code]
+            name_cell = clean_name(str(raw[0] or "")) or None
+            if (
+                cur is None
+                or rank < cur["rank"]
+                or (rank == 0 and cur["rank"] == 0)
+                or (name_cell and cur["name"])
+            ):
+                cur = {"name": None, "rank": rank, "rows": []}
+                blocks.append(cur)
+            cur["rank"] = rank
+            if name_cell:
+                cur["name"] = name_cell
+            milk = clean_name(str(raw[2] or "")).lower()
+            if milk in _COSTA_DEFAULT_MILK:
+                ml = parse_number(raw[3])
+                size = f"{label} {ml:g} ml".strip() if ml else label
+                cur["rows"].append((size, raw[12:20]))
+    drinks: list[FoodRow] = []
+    seen: set[tuple[str, str]] = set()
+    for block in blocks:
+        for size, portion in block["rows"]:
+            if not block["name"] or (block["name"], size) in seen:
+                continue
+            row = _costa_portion(block["name"], size, portion, restaurant_name)
+            if row is not None:
+                seen.add((block["name"], size))
+                drinks.append(row)
+    out = drinks + rows
+    return _disambiguate(out, [""] * len(out))
+
+
 PARSERS: dict[str, Callable[[bytes], list[FoodRow]]] = {
     "KFC": parse_kfc_pdf,
     "McDonald's": parse_mcdonalds_pdf,
@@ -506,4 +771,6 @@ PARSERS: dict[str, Callable[[bytes], list[FoodRow]]] = {
     "Taco Bell": parse_taco_bell_pdf,
     "Burger King": parse_burger_king_pdf,
     "Sushi Corner": parse_sushi_corner_pdf,
+    "Starbucks": parse_starbucks_pdf,
+    "Costa Coffee": parse_costa_pdf,
 }
