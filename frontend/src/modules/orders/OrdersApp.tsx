@@ -15,6 +15,8 @@ import { listOrderRestaurants, loadOrderItems, suggestOrders } from "./data";
 import { OrderFilters } from "./OrderFilters";
 import { OrderCard, OrderResults, type CardActions } from "./OrderResults";
 import { PinsBar } from "./PinsBar";
+import { useBookmarks } from "./bookmarks";
+import { SavedOrders, useBookmarkActions } from "./SavedOrders";
 import {
   DEFAULT_CONSTRAINTS,
   NATURAL_DIR,
@@ -166,6 +168,9 @@ export default function OrdersApp() {
       "order",
     );
 
+  const savedList = useBookmarks();
+  const bookmarkActions = useBookmarkActions(savedList);
+
   const pinnedSet = useMemo(() => new Set(constraints.pinned), [constraints.pinned]);
   const actions: CardActions = {
     pinned: pinnedSet,
@@ -255,8 +260,18 @@ export default function OrdersApp() {
                 1–5 items from one restaurant that hit your targets.
               </p>
             </div>
-            <div className="hidden md:block">
-              <ThemeToggle />
+            <div className="flex shrink-0 items-center gap-2">
+              <SavedOrders
+                bookmarks={savedList}
+                menu={menu.data}
+                menuLoading={menu.isLoading}
+                onShare={(restaurant, ids) =>
+                  copyLink(encodeState(constraints, { restaurant, ids }), "order")
+                }
+              />
+              <div className="hidden md:block">
+                <ThemeToggle />
+              </div>
             </div>
           </div>
         </header>
@@ -289,7 +304,13 @@ export default function OrdersApp() {
               </button>
             </div>
             {sharedOrder ? (
-              <OrderCard order={sharedOrder} rank={null} as="div" onShare={shareOrder} />
+              <OrderCard
+                order={sharedOrder}
+                rank={null}
+                as="div"
+                onShare={shareOrder}
+                bookmarks={bookmarkActions}
+              />
             ) : (
               <p className="brutal-border bg-card px-4 py-3 text-sm font-semibold">
                 {menu.isLoading
@@ -361,6 +382,7 @@ export default function OrdersApp() {
             error={orders.error as Error | null}
             onShare={shareOrder}
             actions={actions}
+            bookmarks={bookmarkActions}
             sort={{
               mode: constraints.sort,
               dir: constraints.sortDir,

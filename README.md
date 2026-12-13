@@ -9,7 +9,7 @@ Live: https://wroclaw-macro-finder.vercel.app
 Two views:
 
 - **Item finder** (`#/`): every menu item, filtered by max kcal and min/max protein, fats and carbs, one restaurant or all, sorted by protein per 100 kcal, protein, fats, carbs or kcal (high or low first). Toggles for add-ons ≤150 kcal and outdated items.
-- **Order builder** (`#/orders`): finds 1 to 5 items from **one** restaurant whose total hits a kcal range and protein/carbs/fats targets (each off, min, max or range). Options: close matches within ±kcal/±g tolerance, the same item twice, drinks, sauces & extras, outdated items. Sort by protein per kcal, closest to target, protein, kcal, fat or carbs, either direction. Per result: pin an item (must include), ban an item, hide a restaurant, swap one item for alternatives. **Share** copies a link that restores the constraints and, optionally, one picked order.
+- **Order builder** (`#/orders`): finds 1 to 5 items from **one** restaurant whose total hits a kcal range and protein/carbs/fats targets (each off, min, max or range). Options: close matches within ±kcal/±g tolerance, the same item twice, drinks, sauces & extras, outdated items. Sort by protein per kcal, closest to target, protein, kcal, fat or carbs, either direction. Per result: pin an item (must include), ban an item, hide a restaurant, swap one item for alternatives. **Share** copies a link that restores the constraints and, optionally, one picked order. **Saved**: the bookmark on any order card keeps it in a Saved panel (header button), stored in this browser's localStorage by item ids; totals are recomputed from current data, outdated items are flagged and orders whose items left the data stay listed, struck through, with their totals at save time.
 
 Both views have a dark mode and a **Data sources & dates** footer listing each chain's source and how fresh it is.
 
@@ -105,7 +105,7 @@ Frontend (Node 20+):
 cd frontend
 npm ci
 npm run dev                         # http://localhost:5173, serves public/data/*.json
-npm test                            # vitest: solver + share-link encoding
+npm test                            # vitest: solver, share-link encoding, saved orders
 npm run build                       # tsc + vite → frontend/dist
 ```
 
