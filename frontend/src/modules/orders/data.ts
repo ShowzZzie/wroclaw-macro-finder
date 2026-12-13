@@ -43,6 +43,7 @@ function normalise(rows: RawRow[]): OrderItem[] {
             : food_name.toLowerCase(),
         macro_suspect: r.macro_suspect === true,
         outdated: r.outdated === true,
+        estimated: r.estimated === true,
       };
     });
 }

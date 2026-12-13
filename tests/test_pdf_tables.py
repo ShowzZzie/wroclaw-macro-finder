@@ -39,15 +39,24 @@ def test_reconcile_fixes_swapped_kj_kcal_cells_only_with_evidence():
     assert reconcile_kcal(43, 0.3, 0.3, 1.0) is None
 
 
-def test_validate_rows_skips_kcal_carbs_only_chains():
+def test_estimated_rows_pass_validation():
+    from app.estimates import apply_estimates
     from app.extract_macros import validate_rows
     from app.macro_schema import FoodRow
 
     bad = FoodRow(
-        restaurant_name="X", food_name="a", kcal=466, protein=0, fats=0, carbs=55
+        restaurant_name="Pan Precel",
+        food_name="Amerykański",
+        kcal=466,
+        protein=0,
+        fats=0,
+        carbs=55,
     )
-    assert validate_rows("Some Chain", [bad]) == []
-    assert validate_rows("Pan Precel", [bad]) == [bad]
+    # Zero protein/fat contradicts the kcal, so the raw row is dropped...
+    assert validate_rows("Pan Precel", [bad]) == []
+    # ...but once protein/fat are estimated it is consistent and kept.
+    (est,) = validate_rows("Pan Precel", apply_estimates("Pan Precel", [bad]))
+    assert est.protein > 0 and est.fats > 0
 
 
 def test_portion_columns_found_in_rotated_headers():

@@ -33,6 +33,7 @@ def add_restaurant(
     macro_table_format: str,
     notes: str,
     menu_link: str,
+    data_as_of: str = "",
 ) -> Restaurant:
     new_restaurant = Restaurant(
         name=name,
@@ -40,6 +41,7 @@ def add_restaurant(
         macro_table_format=macro_table_format,
         notes=notes,
         menu_link=menu_link,
+        data_as_of=data_as_of,
     )
     session.add(new_restaurant)
     return new_restaurant
@@ -61,6 +63,7 @@ def add_food(
     fats: float,
     carbs: float,
     obsolete: bool = False,
+    estimated: bool = False,
 ) -> Food:
     new_food = Food(
         food_name=food_name,
@@ -71,6 +74,7 @@ def add_food(
         fats_in_portion=fats,
         carbs_in_portion=carbs,
         obsolete=obsolete,
+        estimated=estimated,
     )
     session.add(new_food)
     return new_food
@@ -96,6 +100,7 @@ def get_update_create_restaurant(
     macro_table_format: str,
     notes: str,
     menu_link: str,
+    data_as_of: str = "",
 ):
     query_result = session.exec(
         select(Restaurant).where(Restaurant.name == name)
@@ -106,6 +111,7 @@ def get_update_create_restaurant(
             and query_result.macro_table_format == macro_table_format
             and query_result.notes == notes
             and query_result.menu_link == menu_link
+            and query_result.data_as_of == data_as_of
         ):
             return query_result
         else:
@@ -114,10 +120,17 @@ def get_update_create_restaurant(
             query_result.macro_table_format = macro_table_format
             query_result.notes = notes
             query_result.menu_link = menu_link
+            query_result.data_as_of = data_as_of
             return query_result
     else:
         return add_restaurant(
-            session, name, macro_table_link, macro_table_format, notes, menu_link
+            session,
+            name,
+            macro_table_link,
+            macro_table_format,
+            notes,
+            menu_link,
+            data_as_of,
         )
 
 
@@ -131,6 +144,7 @@ def get_update_create_food(
     fats: float,
     carbs: float,
     obsolete: bool = False,
+    estimated: bool = False,
 ):
     query_result = session.exec(
         select(Food).where(
@@ -147,6 +161,7 @@ def get_update_create_food(
             and query_result.carbs_in_portion == carbs
         ):
             query_result.obsolete = obsolete
+            query_result.estimated = estimated
             return query_result
         else:
             query_result.kcal_in_portion = kcal
@@ -154,6 +169,7 @@ def get_update_create_food(
             query_result.fats_in_portion = fats
             query_result.carbs_in_portion = carbs
             query_result.obsolete = obsolete
+            query_result.estimated = estimated
             return query_result
     else:
         return add_food(
@@ -166,6 +182,7 @@ def get_update_create_food(
             fats,
             carbs,
             obsolete,
+            estimated,
         )
 
 

@@ -164,6 +164,8 @@ python -m app.extract_macros --only "HulThai" "MAX Burgers"
 ```
 
 - Merging replaces each extracted chain's rows. A row the chain's new source no longer lists is kept with `outdated=1` instead of being deleted; it flows into SQLite as `food.obsolete` and into both JSON exports as `outdated`. The site hides these by default and shows them under the **Outdated** toggle (both modules). Renamed items show up the same way: the new name is current, the old spelling becomes outdated.
+- `estimated=1` marks rows whose protein/fat are ours, not the chain's: chains in `app.estimates.ESTIMATED_CHAINS` (Pan Precel publishes only kcal + carbs) get them from `app.estimates`. Both JSON exports carry `estimated`; the UI shows a **~ Est.** badge and `~` on those numbers.
+- `Data as of` in `data/sources.csv` is the date the chain published its sheet (or, if the sheet has no date, when we last read it). Update it whenever you re-extract a chain; `scripts/export_static_json.py` writes it to `frontend/public/data/chains.json` for the **Data sources & dates** footer.
 - `--no-merge`: write only rows produced in this run (overwrites unrelated restaurants' rows in the output file).
 - `--use-openai` or `MACRO_USE_OPENAI=1`: run the OpenAI Responses flow for supported PDFs (requires `OPENAI_SECRET_KEY`). Without this, PDF rows are skipped unless you extend `app.macro_extract.pdf_local`.
 

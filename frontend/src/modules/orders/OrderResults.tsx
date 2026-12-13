@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/Stat";
 import { RestaurantBadge } from "@/components/RestaurantBadge";
 import { OutdatedTag } from "@/components/OutdatedTag";
+import { EstimatedTag } from "@/components/EstimatedTag";
 import { cn, formatInt, formatNumber } from "@/lib/utils";
 
 import { suggestOrders } from "./data";
@@ -302,6 +303,7 @@ export function OrderCard({
                       <span className="text-xs text-muted-foreground"> · {it.size}</span>
                     ) : null}
                   </span>
+                  {it.estimated ? <EstimatedTag /> : null}
                   {it.outdated ? <OutdatedTag /> : null}
                   {actions && !swapping ? <ItemActions item={it} actions={actions} /> : null}
                 </span>

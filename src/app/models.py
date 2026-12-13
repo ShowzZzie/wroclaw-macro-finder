@@ -8,6 +8,9 @@ class Restaurant(SQLModel, table=True):
     macro_table_format: str
     notes: str
     menu_link: str
+    # When the chain's data was published (or, if the source carries no date,
+    # last extracted): sources.csv "Data as of", ISO date or YYYY-MM.
+    data_as_of: str = Field(default="")
 
 
 class Food(SQLModel, table=True):
@@ -27,3 +30,5 @@ class Food(SQLModel, table=True):
     carbs_in_portion: float
     # No longer in the chain's current source (macros.csv `outdated` column).
     obsolete: bool = Field(default=False)
+    # Protein/fat are our estimates, not the chain's (macros.csv `estimated`).
+    estimated: bool = Field(default=False)

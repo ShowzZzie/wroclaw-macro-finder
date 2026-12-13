@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+
+import { DataSources } from "@/components/DataSources";
 import { ArrowLeft, ChevronUp, Link2, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -311,6 +313,7 @@ export default function OrdersApp() {
 
         <footer className="mt-8 text-center text-[11px] uppercase tracking-widest text-muted-foreground">
           Nutrition only, no prices &middot; Check combos with the restaurant before ordering
+          <DataSources className="mt-3" />
         </footer>
       </div>
     </div>

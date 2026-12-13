@@ -298,6 +298,28 @@ _RESTAURANT_RULES: dict[str, list[tuple[Category, re.Pattern[str]]]] = {
         ("side", re.compile(r"^(?:awokado|tamago|gyoza \w+ 3 szt\.?)$")),
     ],
     "Burger King": [("dessert", _rx(r"fusion"))],
+    # Filled pretzels are meals; plain/seeded ones snacks; sweet ones desserts.
+    "Pan Precel": [
+        (
+            "dessert",
+            _rx(
+                r"bounty",
+                r"kinder",
+                r"krowka",
+                r"borowka",
+                r"czekolad\w*",
+                r"z miodem",
+                r"z cynamonem",
+            ),
+        ),
+        (
+            "snack",
+            re.compile(
+                r"^(?:z makiem|z sezamem|z sola|bez posypki|mix nasion"
+                r"|ze slonecznikiem)$"
+            ),
+        ),
+    ],
     # Coffee chains: branded drink names carry no generic drink word, and
     # savoury croissants/rolls must not fall into the generic "croissant" rule.
     "Starbucks": [
@@ -448,17 +470,29 @@ def categorize_by_rules(restaurant_name: str, food_name: str) -> Category:
     return "main"
 
 
-def load_overrides(path: Path = OVERRIDES_CSV) -> dict[tuple[str, str], Category]:
-    """``(restaurant_name, food_name) -> category`` from the manual CSV."""
+OverrideKey = tuple[str, str, str]
+
+
+def load_overrides(path: Path = OVERRIDES_CSV) -> dict[OverrideKey, Category]:
+    """``(restaurant_name, food_name, size) -> category`` from the manual CSV.
+
+    ``size`` is optional in the CSV (empty = every size). It is for names that
+    a chain reuses for different things, e.g. MAX's "Tatarski" burger (202 g)
+    and "Tatarski" dip (40 g).
+    """
     if not path.exists():
         return {}
-    out: dict[tuple[str, str], Category] = {}
+    out: dict[OverrideKey, Category] = {}
     with path.open(encoding="utf-8", newline="") as fh:
         for i, row in enumerate(csv.DictReader(fh), start=2):
             cat = (row.get("category") or "").strip()
             if cat not in CATEGORIES:
                 raise ValueError(f"{path.name}:{i}: unknown category {cat!r}")
-            key = (row["restaurant_name"].strip(), row["food_name"].strip())
+            key = (
+                row["restaurant_name"].strip(),
+                row["food_name"].strip(),
+                (row.get("size") or "").strip(),
+            )
             out[key] = cat  # type: ignore[assignment]
     return out
 
@@ -466,10 +500,13 @@ def load_overrides(path: Path = OVERRIDES_CSV) -> dict[tuple[str, str], Category
 def categorize(
     restaurant_name: str,
     food_name: str,
-    overrides: dict[tuple[str, str], Category] | None = None,
+    overrides: dict[OverrideKey, Category] | None = None,
+    size: str | None = None,
 ) -> Category:
     if overrides:
-        hit = overrides.get((restaurant_name, food_name.strip()))
+        name = food_name.strip()
+        hit = overrides.get((restaurant_name, name, (size or "").strip()))
+        hit = hit or overrides.get((restaurant_name, name, ""))
         if hit:
             return hit
     return categorize_by_rules(restaurant_name, food_name)
@@ -490,7 +527,8 @@ def variant_group(food_name: str) -> str:
 def macro_suspect(kcal: float, protein: float, carbs: float, fats: float) -> bool:
     """True when the macros cannot plausibly describe the portion."""
     if kcal <= 0:
-        return True
+        # Black coffee, tea, water: genuinely zero. Zero kcal with macros is not.
+        return bool(protein or carbs or fats)
     if kcal <= 50:
         return False  # tiny values: rounding dominates, don't judge
     atwater = 4 * protein + 4 * carbs + 9 * fats

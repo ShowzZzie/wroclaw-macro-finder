@@ -30,6 +30,8 @@ export interface OrderItem {
   macro_suspect: boolean;
   /** No longer in the chain's current nutrition source (likely off the menu). */
   outdated: boolean;
+  /** Protein/fat are our estimates, not the chain's figures (UI badge only). */
+  estimated?: boolean;
 }
 
 export type MacroKey = "protein" | "carbs" | "fats";

@@ -26,6 +26,7 @@ def import_restaurants(session: Session) -> None:
                 macro_table_format=dic["Macro table format"],
                 notes=dic["Notes"],
                 menu_link=dic["Menu"],
+                data_as_of=(dic.get("Data as of") or "").strip(),
             )
 
 
@@ -50,4 +51,5 @@ def import_foods(session: Session):
                 fats=float(dic["fats"]),
                 carbs=float(dic["carbs"]),
                 obsolete=(dic.get("outdated") or "").strip() == "1",
+                estimated=(dic.get("estimated") or "").strip() == "1",
             )

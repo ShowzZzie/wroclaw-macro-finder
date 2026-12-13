@@ -48,6 +48,7 @@ ORDER_TACO_BELL = (
 )
 
 _NUM_RE = re.compile(r"^-?\d+(?:[.,]\d+)?$")
+_DASHES = frozenset({"–", "—", "-"})
 
 # Ligature glyphs that some PDF exports drop or remap ("ti" → "H", "tt" → "P", …).
 _GLYPH_FIXES: tuple[tuple[str, str], ...] = (
@@ -215,6 +216,8 @@ def parse_portion_tables(
                 continue
             if kcal == 0 and (protein or fats or carbs):
                 continue  # placeholder row with missing data
+            if kcal == 0 and any(str(c or "").strip() in _DASHES for c in raw):
+                continue  # values missing in the source ("–" per 100 g, 0 per portion)
             fixed = reconcile_kcal(
                 kcal,
                 protein,
