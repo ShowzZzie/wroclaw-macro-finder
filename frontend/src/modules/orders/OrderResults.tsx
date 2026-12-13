@@ -4,6 +4,8 @@ import {
   AlertTriangle,
   Inbox,
   Ban,
+  Bookmark,
+  BookmarkCheck,
   Check,
   EyeOff,
   Link2,
@@ -41,6 +43,12 @@ export interface SortInfo {
   onSort?: (mode: SortMode) => void;
 }
 
+/** The bookmark toggle on each card. */
+export interface BookmarkActions {
+  isSaved: (order: Order) => boolean;
+  onToggle: (order: Order) => void;
+}
+
 /** Per-item and per-restaurant actions shown on each card. */
 export interface CardActions {
   pinned: ReadonlySet<string>;
@@ -58,6 +66,7 @@ interface Props {
   error: Error | null;
   onShare?: (order: Order) => void;
   actions?: CardActions;
+  bookmarks?: BookmarkActions;
   sort?: SortInfo;
 }
 
@@ -68,6 +77,7 @@ export function OrderResults({
   error,
   onShare,
   actions,
+  bookmarks,
   sort,
 }: Props) {
   if (error) {
@@ -114,7 +124,13 @@ export function OrderResults({
       ) : null}
 
       {result.exact.length > 0 ? (
-        <OrderList orders={result.exact} onShare={onShare} actions={actions} sort={sort} />
+        <OrderList
+          orders={result.exact}
+          onShare={onShare}
+          actions={actions}
+          bookmarks={bookmarks}
+          sort={sort}
+        />
       ) : (
         <p className="brutal-border bg-card px-4 py-3 text-sm font-semibold">
           No exact matches. The closest orders are below.
@@ -137,6 +153,7 @@ export function OrderResults({
             offset={result.exact.length}
             onShare={onShare}
             actions={actions}
+            bookmarks={bookmarks}
             sort={sort}
           />
         </section>
@@ -150,12 +167,14 @@ function OrderList({
   offset = 0,
   onShare,
   actions,
+  bookmarks,
   sort,
 }: {
   orders: Order[];
   offset?: number;
   onShare?: (order: Order) => void;
   actions?: CardActions;
+  bookmarks?: BookmarkActions;
   sort?: SortInfo;
 }) {
   return (
@@ -167,6 +186,7 @@ function OrderList({
           rank={offset + i + 1}
           onShare={onShare}
           actions={actions}
+          bookmarks={bookmarks}
           sort={sort}
         />
       ))}
@@ -230,7 +250,9 @@ export function OrderCard({
   rank,
   onShare,
   actions,
+  bookmarks,
   sort,
+  note,
   as: Tag = "li",
 }: {
   order: Order;
@@ -238,6 +260,9 @@ export function OrderCard({
   rank: number | null;
   onShare?: (order: Order) => void;
   actions?: CardActions;
+  bookmarks?: BookmarkActions;
+  /** A line under the item list (saved orders: outdated items). */
+  note?: React.ReactNode;
   sort?: SortInfo;
   as?: "li" | "div";
 }) {
@@ -268,6 +293,7 @@ export function OrderCard({
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5">
               <RestaurantBadge name={order.restaurant_name} size="sm" />
+              {bookmarks ? <SaveButton order={order} bookmarks={bookmarks} /> : null}
               {onShare ? (
                 <button
                   type="button"
@@ -377,6 +403,7 @@ export function OrderCard({
               </li>
             ))}
           </ol>
+          {note}
         </div>
 
         <div className="flex items-stretch">
@@ -527,6 +554,25 @@ function IconButton({
       )}
     >
       {children}
+    </button>
+  );
+}
+
+function SaveButton({ order, bookmarks }: { order: Order; bookmarks: BookmarkActions }) {
+  const saved = bookmarks.isSaved(order);
+  return (
+    <button
+      type="button"
+      onClick={() => bookmarks.onToggle(order)}
+      aria-pressed={saved}
+      aria-label={saved ? "Remove from saved orders" : "Save this order"}
+      title={saved ? "Remove from saved orders" : "Save this order"}
+      className={cn(
+        "flex h-6 w-6 shrink-0 items-center justify-center",
+        saved ? "bg-ink text-ink-foreground" : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      {saved ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
     </button>
   );
 }
