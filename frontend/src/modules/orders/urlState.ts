@@ -7,6 +7,7 @@
  */
 import {
   DEFAULT_CONSTRAINTS,
+  NATURAL_DIR,
   SORT_MODES,
   type BoundMode,
   type MacroBound,
@@ -66,6 +67,7 @@ export function encodeState(c: OrderConstraints, order?: SharedOrder | null): st
   if (c.maxItems !== d.maxItems) q.set("n", String(c.maxItems));
   if (c.allowDoubles !== d.allowDoubles) q.set("dbl", c.allowDoubles ? "1" : "0");
   if (c.sort !== d.sort) q.set("sort", c.sort);
+  if (c.sort !== "fit" && c.sortDir !== NATURAL_DIR[c.sort]) q.set("dir", c.sortDir);
   if (c.includeDrinks !== d.includeDrinks) q.set("drinks", c.includeDrinks ? "1" : "0");
   if (c.includeSauces !== d.includeSauces) q.set("extras", c.includeSauces ? "1" : "0");
   if (c.includeOutdated !== d.includeOutdated) q.set("old", c.includeOutdated ? "1" : "0");
@@ -118,6 +120,8 @@ export function decodeState(
   c.includeOutdated = flag("old", c.includeOutdated);
   const sort = q.get("sort");
   if (sort && (SORT_MODES as readonly string[]).includes(sort)) c.sort = sort as SortMode;
+  const dir = q.get("dir");
+  c.sortDir = dir === "asc" || dir === "desc" ? dir : NATURAL_DIR[c.sort];
   c.restaurant = q.get("r") || null;
   c.pinned = q.getAll("pin").filter(Boolean);
   c.banned = q.getAll("ban").filter(Boolean);

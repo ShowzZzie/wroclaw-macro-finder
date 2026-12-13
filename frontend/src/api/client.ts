@@ -55,50 +55,39 @@ interface RawFood {
   estimated?: boolean;
 }
 
-// ── Singleton data cache (stale-while-revalidate) ─────────────
+// ── Singleton data load (network first, localStorage when offline) ──
+// Cache-first used to show a previous deploy's numbers for a whole visit.
 const LS_KEY = "wmf-foods-cache";
-let _cache: RawFood[] | null = null;
+let _pending: Promise<RawFood[]> | null = null;
 
 async function fetchFresh(): Promise<RawFood[]> {
-  const res = await fetch("/data/foods.json");
-  if (!res.ok) throw new Error(`Failed to load data (${res.status})`);
-  const data = (await res.json()) as RawFood[];
-  _cache = data;
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify(data));
-  } catch {
-    // quota exceeded — silently ignore
+    const res = await fetch("/data/foods.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error(`Failed to load data (${res.status})`);
+    const data = (await res.json()) as RawFood[];
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(data));
+    } catch {
+      // quota exceeded — silently ignore
+    }
+    return data;
+  } catch (err) {
+    try {
+      const stored = localStorage.getItem(LS_KEY);
+      if (stored) return JSON.parse(stored) as RawFood[];
+    } catch {
+      // unreadable cache
+    }
+    throw err;
   }
-  return data;
 }
 
-async function loadFoods(signal?: AbortSignal): Promise<RawFood[]> {
-  if (_cache) return _cache;
-
-  // Try localStorage for instant reload
-  try {
-    const stored = localStorage.getItem(LS_KEY);
-    if (stored) {
-      _cache = JSON.parse(stored) as RawFood[];
-      // Background refresh for next visit
-      fetchFresh();
-      return _cache;
-    }
-  } catch {
-    // parse error — fall through to network
-  }
-
-  // No cache at all — fetch from network (skeleton will show)
-  const res = await fetch("/data/foods.json", { signal });
-  if (!res.ok) throw new Error(`Failed to load data (${res.status})`);
-  const data = (await res.json()) as RawFood[];
-  _cache = data;
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(data));
-  } catch {
-    // quota exceeded
-  }
-  return data;
+function loadFoods(_signal?: AbortSignal): Promise<RawFood[]> {
+  _pending ??= fetchFresh().catch((err) => {
+    _pending = null;
+    throw err;
+  });
+  return _pending;
 }
 
 function proteinPer100(kcal: number, protein: number): number {

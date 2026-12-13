@@ -48,34 +48,42 @@ function normalise(rows: RawRow[]): OrderItem[] {
     });
 }
 
-let cache: OrderItem[] | null = null;
+let pending: Promise<OrderItem[]> | null = null;
 
-async function fetchItems(signal?: AbortSignal): Promise<OrderItem[]> {
-  const res = await fetch(URL_PATH, { signal });
-  if (!res.ok) throw new Error(`Failed to load order data (${res.status})`);
-  const data = normalise((await res.json()) as RawRow[]);
-  cache = data;
+/**
+ * Network first (revalidated, so usually a cheap 304), localStorage only when
+ * offline. Cache-first used to show a previous deploy's numbers for a whole
+ * visit after a data update.
+ */
+async function fetchItems(): Promise<OrderItem[]> {
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify(data));
-  } catch {
-    // quota exceeded — ignore
+    const res = await fetch(URL_PATH, { cache: "no-cache" });
+    if (!res.ok) throw new Error(`Failed to load order data (${res.status})`);
+    const data = normalise((await res.json()) as RawRow[]);
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(data));
+    } catch {
+      // quota exceeded — ignore
+    }
+    return data;
+  } catch (err) {
+    try {
+      const stored = localStorage.getItem(LS_KEY);
+      if (stored) return normalise(JSON.parse(stored) as RawRow[]);
+    } catch {
+      // unreadable cache
+    }
+    throw err;
   }
-  return data;
 }
 
-export async function loadOrderItems(signal?: AbortSignal): Promise<OrderItem[]> {
-  if (cache) return cache;
-  try {
-    const stored = localStorage.getItem(LS_KEY);
-    if (stored) {
-      cache = normalise(JSON.parse(stored) as RawRow[]);
-      fetchItems().catch(() => {}); // refresh for next visit
-      return cache;
-    }
-  } catch {
-    // fall through to network
-  }
-  return fetchItems(signal);
+export function loadOrderItems(_signal?: AbortSignal): Promise<OrderItem[]> {
+  // One shared load per page; a failure lets the next caller retry.
+  pending ??= fetchItems().catch((err) => {
+    pending = null;
+    throw err;
+  });
+  return pending;
 }
 
 export async function listOrderRestaurants(signal?: AbortSignal): Promise<string[]> {
