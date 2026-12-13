@@ -1,0 +1,192 @@
+name: LLM fallback
+
+# Claude reads nutrition sources that code couldn't. THIS COSTS API CREDITS, so it
+# only ever starts from an explicit human approval:
+#
+#   * the repo owner comments "/approve-llm" (all waiting chains) or
+#     "/approve-llm Pasibus, Salad Story" on the open "source-freshness" issue, or
+#   * someone with write access runs this workflow by hand.
+#
+# No schedule, no push trigger, nothing else calls app.llm_fallback. The result
+# is a pull request for review: LLM rows are never merged automatically.
+# Needs the repository secret ANTHROPIC_API_KEY.
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      chains:
+        description: "Chains to read with Claude (comma-separated, as in data/sources.csv)"
+        type: string
+        required: true
+      model:
+        description: "Claude model"
+        type: choice
+        default: claude-opus-5-5
+        options:
+          - claude-opus-5-5
+          - claude-sonnet-5-5
+          - claude-haiku-5-5
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: llm-fallback
+  cancel-in-progress: false
+
+jobs:
+  fallback:
+    # Comment path: only a top-level "/approve-llm" comment by the repo owner on
+    # the refresh issue. Anyone else's comment never starts the job.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        !github.event.issue.pull_request &&
+        contains(github.event.issue.labels.*.name, 'source-freshness') &&
+        startsWith(github.event.comment.body, '/approve-llm') &&
+        github.event.comment.user.login == github.repository_owner &&
+        github.event.comment.author_association == 'OWNER'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LABEL: source-freshness
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      EVENT_ISSUE: ${{ github.event.issue.number }}
+      MODEL: ${{ inputs.model || 'claude-opus-5-5' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find the refresh issue
+        run: |
+          issue="$EVENT_ISSUE"
+          if [ -z "$issue" ]; then
+            issue=$(gh issue list -R "$GITHUB_REPOSITORY" --label "$LABEL" --state open --json number --jq '.[0].number // empty')
+          fi
+          echo "ISSUE=$issue" >> "$GITHUB_ENV"
+
+      - name: Check the API key secret
+        env:
+          HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ]; then
+            msg="LLM fallback can't run: add the repository secret \`ANTHROPIC_API_KEY\` (Settings → Secrets and variables → Actions), then approve again. Nothing was spent."
+            [ -n "$ISSUE" ] && gh issue comment "$ISSUE" --body "$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Acknowledge the approval
+        if: env.ISSUE != ''
+        run: |
+          gh issue comment "$ISSUE" --body "Approved by @${GITHUB_ACTOR}, running the LLM fallback with \`$MODEL\` in $RUN_URL."
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        run: |
+          pip install -e ".[dev,llm]" playwright
+          python -m playwright install --with-deps chromium
+      - name: Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Read the sources with Claude
+        id: llm
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CHAINS: ${{ inputs.chains }}
+          COMMENT: ${{ github.event.comment.body }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "issue_comment" ]; then
+            printf '%s' "$COMMENT" > approval.txt
+            printf '%s' "$ISSUE_BODY" > issue_body.txt
+            python -m app.llm_fallback --approval-comment approval.txt \
+              --issue-body issue_body.txt --model "$MODEL"
+          else
+            python -m app.llm_fallback --chains "$CHAINS" --model "$MODEL"
+          fi
+          cat llm_summary.md >> "$GITHUB_STEP_SUMMARY"
+          proposed=$(python -c "import json;print(', '.join(r['chain'] for r in json.load(open('llm_result.json')) if r['status']=='proposed'))")
+          echo "proposed=$proposed" >> "$GITHUB_OUTPUT"
+
+      - name: Rebuild database and frontend data
+        if: steps.llm.outputs.proposed != ''
+        run: python -m app.auto_refresh rebuild
+      - uses: actions/setup-node@v4
+        if: steps.llm.outputs.proposed != ''
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Test
+        if: steps.llm.outputs.proposed != ''
+        run: |
+          pytest -q
+          cd frontend
+          npm ci
+          npm test
+          npm run build
+      - name: Re-baseline the proposed chains
+        if: steps.llm.outputs.proposed != ''
+        run: python -m app.auto_refresh rebaseline --result llm_result.json --status proposed
+
+      - name: Open a pull request for review
+        id: pr
+        if: steps.llm.outputs.proposed != ''
+        env:
+          PROPOSED: ${{ steps.llm.outputs.proposed }}
+        run: |
+          branch="llm-fallback/$(date -u +%F)-${GITHUB_RUN_ID}"
+          title="data: LLM fallback for $PROPOSED (review)"
+          git checkout -b "$branch"
+          git add data frontend/public/data
+          git commit -q -m "$title" -m "Read by $MODEL after owner approval. Run: $RUN_URL"
+          git push -q -u origin "$branch"
+          {
+            cat llm_summary.md
+            echo
+            echo "Rows passed the same validation as the code-only refresh (kcal vs 4P+4C+9F, item count, renamed/outdated share, zeros). **Spot-check a few rows against the source before merging.**"
+            [ -n "$ISSUE" ] && echo && echo "Refs #$ISSUE"
+          } > pr_body.md
+          if url=$(gh pr create --base main --head "$branch" --title "$title" --body-file pr_body.md --assignee "$GITHUB_REPOSITORY_OWNER"); then
+            echo "url=$url" >> "$GITHUB_OUTPUT"
+          else
+            echo "url=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${branch}?expand=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report on the issue
+        if: always() && env.ISSUE != ''
+        env:
+          PR_URL: ${{ steps.pr.outputs.url }}
+        run: |
+          {
+            if [ -f llm_summary.md ]; then cat llm_summary.md; else echo "The LLM fallback failed before it finished: see $RUN_URL."; fi
+            echo
+            if [ -n "$PR_URL" ]; then
+              echo "Review and merge: $PR_URL"
+            elif [ -f llm_summary.md ]; then
+              echo "No chain passed validation, so there is nothing to merge."
+            fi
+          } > report.md
+          gh issue comment "$ISSUE" --body-file report.md
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: llm-fallback
+          path: |
+            llm_result.json
+            llm_summary.md
+          if-no-files-found: ignore
