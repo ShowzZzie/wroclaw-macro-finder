@@ -28,7 +28,7 @@ You only need Python locally if you are refreshing data or running the API/CLI. 
 
 ## Data
 
-Macros come from each restaurant's public sources via a deterministic pipeline (HTML scrapers + PDF parsing). Refreshes are manual today; automated cadence is on the roadmap.
+Macros come from each restaurant's public sources via a deterministic pipeline (HTML scrapers + PDF parsing). A weekly GitHub Action re-extracts changed sources by code and merges them when they pass validation; anything code can't read waits for an owner-approved LLM run (see [Automatic refresh](#automatic-refresh)).
 
 ## Data flow
 
@@ -86,12 +86,6 @@ source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -e .
 ```
 
-Optional `.env` (only needed for OpenAI-backed PDF extraction):
-
-```env
-OPENAI_SECRET_KEY=sk-...
-```
-
 ### Interactive CLI
 
 ```bash
@@ -144,19 +138,22 @@ Categories come from keyword rules in `src/app/categorize.py`. Fix misfires in `
 
 Then commit the updated `frontend/public/data/foods.json` and `frontend/public/data/order_items.json` (and `data/main_database.db` per the [MVP Data Policy](#mvp-data-policy)).
 
-### Source freshness check
+### Automatic refresh
 
-`.github/workflows/source-freshness.yml` runs every Monday (and on demand). It fetches
-each link in `data/sources.csv`, hashes it, follows rotating PDF links on the chains'
-own pages (BK, Popeyes, Salad Story, KFC, Pizza Hut, ...) and compares the result with
-`data/source_snapshot.json`. Anything new, changed or broken goes into one open issue
-labelled `source-freshness`. After re-extracting, run the workflow manually with
-**update_baseline** ticked to accept the new state. Locally: `python -m app.source_check`
-(add `pip install playwright && playwright install chromium` for the JS-only pages).
+`.github/workflows/source-freshness.yml` (**Source refresh**) runs every Monday and on demand:
+
+1. `app.source_check` fetches every link in `data/sources.csv`, follows rotating PDF links on the chains' own pages (BK, Popeyes, KFC, Pizza Hut, ...) and compares hashes with `data/source_snapshot.json`.
+2. `app.auto_refresh` re-runs the **code-only** extractor of each changed chain and validates the rows: kcal must match 4×protein + 4×carbs + 9×fat (at most 15 % of rows dropped), the item count may not swing below half or above double, at most 40 % of current items may turn `outdated`, no all-zero, duplicate or impossible rows.
+3. Chains that pass are merged to `main` on an `auto-refresh/<date>-<run>` branch (PR + merge commit; branches are kept), after SQLite, the JSON exports, `pytest` and the frontend build. Vercel deploys. Their baseline is updated.
+4. Everything else goes into **one** open issue labelled `source-freshness`: chains that need the LLM fallback (scanned/typed-in sources, extractor errors, failed validation) and chains that need a human (broken link, link gone from the site).
+
+**No LLM is called without approval.** `.github/workflows/llm-fallback.yml` runs only when the repo owner comments `/approve-llm` (all waiting chains) or `/approve-llm Pasibus, Salad Story` on that issue, or runs it by hand. It sends the source (PDF, images or page text) to Claude (`claude-opus-5-5`, structured JSON output), applies the same validation, reports the token cost and opens a **pull request for review**; it never merges. Requires the repository secret `ANTHROPIC_API_KEY`. Scanned chains get a new `data/manual/<chain>_<date>.csv` (the newest file per chain is used).
+
+Manual options: dispatch **Source refresh** with `force_chains` to re-extract chains, `dry_run` to see what would happen, or `update_baseline` to accept the current state. Locally: `python -m app.source_check`, `python -m app.auto_refresh refresh --changes changes.json --dry-run`.
 
 ## Extract macros
 
-Reads `data/sources.csv` and updates `data/macros.csv`. By default uses HTTP + HTML parsing (no billable API) for chains like HulThai, MAX Burgers, LUCA, Pan Precel, Shrimp House, Pizzatopia, and merges into the existing CSV so other restaurants are left untouched.
+Reads `data/sources.csv` and updates `data/macros.csv`. Uses HTTP + HTML/PDF parsing only (never a billable API) and merges into the existing CSV so other restaurants are left untouched.
 
 ```bash
 cd src
@@ -167,14 +164,7 @@ python -m app.extract_macros --only "HulThai" "MAX Burgers"
 - `estimated=1` marks rows whose protein/fat are ours, not the chain's: chains in `app.estimates.ESTIMATED_CHAINS` (Pan Precel publishes only kcal + carbs) get them from `app.estimates`. Both JSON exports carry `estimated`; the UI shows a **~ Est.** badge and `~` on those numbers.
 - `Data as of` in `data/sources.csv` is the date the chain published its sheet (or, if the sheet has no date, when we last read it). Update it whenever you re-extract a chain; `scripts/export_static_json.py` writes it to `frontend/public/data/chains.json` for the **Data sources & dates** footer.
 - `--no-merge`: write only rows produced in this run (overwrites unrelated restaurants' rows in the output file).
-- `--use-openai` or `MACRO_USE_OPENAI=1`: run the OpenAI Responses flow for supported PDFs (requires `OPENAI_SECRET_KEY`). Without this, PDF rows are skipped unless you extend `app.macro_extract.pdf_local`.
-
-Legacy PDF-only OpenAI run (full rewrite, no merge):
-
-```bash
-cd src
-python -m app.api_pdfs
-```
+- Scanned or typed-in sources (Pasibus, Salad Story, Pan Precel, Pizzatopia) are read from the newest `data/manual/<chain>_<date>.csv`. PDF chains without a parser in `app.macro_extract.pdf_tables` return no rows. The old OpenAI path is gone; the only LLM path is the approved fallback above.
 
 ## Deployment
 

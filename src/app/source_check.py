@@ -13,6 +13,9 @@ report tells you which chains need a re-extract.
 
     python -m app.source_check                 # compare, write report
     python -m app.source_check --update        # also overwrite the baseline
+    python -m app.source_check --only KFC --update   # re-baseline one chain
+
+``--changes-json`` writes the changes machine-readably for ``app.auto_refresh``.
 """
 
 from __future__ import annotations
@@ -146,8 +149,16 @@ def load_snapshot(path: Path = SNAPSHOT_JSON) -> dict[str, dict[str, Any]]:
     return data
 
 
-def save_snapshot(states: list[SourceState], path: Path = SNAPSHOT_JSON) -> None:
-    payload = {s.name: asdict(s) for s in sorted(states, key=lambda s: s.name)}
+def save_snapshot(
+    states: list[SourceState],
+    path: Path = SNAPSHOT_JSON,
+    *,
+    keep: dict[str, dict[str, Any]] | None = None,
+) -> None:
+    """Write ``states``; entries in ``keep`` for other chains are carried over."""
+    payload: dict[str, Any] = dict(keep or {})
+    payload.update({s.name: asdict(s) for s in states})
+    payload = {k: payload[k] for k in sorted(payload)}
     path.write_text(
         json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
@@ -397,15 +408,39 @@ def main(argv: list[str] | None = None) -> int:
         default=Path("source_snapshot.current.json"),
         help="where to write this run's snapshot (for inspection)",
     )
+    ap.add_argument(
+        "--only",
+        nargs="+",
+        metavar="NAME",
+        help="check only these chains; with --update the others keep their baseline",
+    )
+    ap.add_argument(
+        "--changes-json",
+        type=Path,
+        help="also write the changes as JSON (input of app.auto_refresh)",
+    )
     args = ap.parse_args(argv)
 
-    states = collect(load_sources())
+    sources = load_sources()
+    if args.only:
+        unknown = set(args.only) - {n for n, _ in sources}
+        if unknown:
+            ap.error(f"not in sources.csv: {', '.join(sorted(unknown))}")
+        sources = [(n, u) for n, u in sources if n in set(args.only)]
+    states = collect(sources)
     baseline = load_snapshot()
     changes = compare(states, baseline)
     args.report.write_text(render_report(changes, states), encoding="utf-8")
     save_snapshot(states, args.current)
+    if args.changes_json:
+        args.changes_json.write_text(
+            json.dumps([asdict(c) for c in changes], indent=2, ensure_ascii=False)
+            + "\n",
+            encoding="utf-8",
+        )
     if args.update:
-        save_snapshot(states)
+        # --only keeps every other chain's baseline entry as it was.
+        save_snapshot(states, keep=baseline if args.only else None)
         print(f"baseline written: {SNAPSHOT_JSON}", file=sys.stderr)
 
     if gh_out := os.environ.get("GITHUB_OUTPUT"):

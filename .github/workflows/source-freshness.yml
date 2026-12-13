@@ -1,8 +1,13 @@
-name: Source freshness
+name: Source refresh
 
-# Weekly check that every nutrition source in data/sources.csv still resolves
-# and hasn't changed since the committed baseline (data/source_snapshot.json).
-# Changes are reported in a single open issue labelled "source-freshness".
+# Weekly: compare every nutrition source in data/sources.csv with the baseline
+# (data/source_snapshot.json). Changed chains are re-extracted by CODE ONLY
+# (app.auto_refresh). Rows that pass validation are merged to main, which
+# deploys on Vercel. Chains code can't handle go into ONE open issue labelled
+# "source-freshness". No LLM is ever called here: the "LLM fallback" workflow
+# runs only after the repo owner approves it on that issue.
+#
+# Branches are kept after merging (one working state = one branch).
 
 on:
   schedule:
@@ -10,92 +15,199 @@ on:
   workflow_dispatch:
     inputs:
       update_baseline:
-        description: "Accept the current state as the new baseline (commits data/source_snapshot.json)"
+        description: "Only accept the current state as the new baseline (no refresh)"
+        type: boolean
+        default: false
+      force_chains:
+        description: "Re-extract these chains even if unchanged (comma-separated)"
+        type: string
+        default: ""
+      dry_run:
+        description: "Dry run: check and extract, but commit, merge and touch the issue nothing"
         type: boolean
         default: false
 
 permissions:
   contents: write
   issues: write
+  pull-requests: write
 
 concurrency:
   group: source-freshness
   cancel-in-progress: false
 
 jobs:
-  check:
+  refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     env:
       GH_TOKEN: ${{ github.token }}
       LABEL: source-freshness
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+      UPDATE_BASELINE: ${{ inputs.update_baseline && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
       - name: Install
         run: |
-          pip install -e . playwright
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-pol >/dev/null
+          pip install -e ".[dev,extract]" playwright
           python -m playwright install --with-deps chromium
+      - name: Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Check sources
         id: check
         run: |
           python -m app.source_check --report source_report.md \
+            --changes-json changes.json \
             ${{ inputs.update_baseline && '--update' || '' }}
           cat source_report.md >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: source-check
-          path: |
-            source_report.md
-            source_snapshot.current.json
-
+      # ---------------------------------------------- manual baseline accept
       - name: Commit new baseline
-        if: inputs.update_baseline
+        if: env.UPDATE_BASELINE == 'true'
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/source_snapshot.json
           if git diff --cached --quiet; then
             echo "Baseline unchanged."
-          else
-            git commit -m "data: update source freshness baseline"
-            # main may have moved while the check ran: replay on top.
-            for i in 1 2 3; do
-              git pull --rebase origin "${GITHUB_REF_NAME}" && git push && break
-              sleep 5
-            done
-          fi
-
-      - name: Open, update or close the freshness issue
-        run: |
-          gh label create "$LABEL" --color FBCA04 \
-            --description "Nutrition source changed or broke" 2>/dev/null || true
-          num=$(gh issue list --label "$LABEL" --state open --json number \
-            --jq '.[0].number // empty')
-          if [ "${{ inputs.update_baseline }}" = "true" ]; then
-            # Baseline accepted: the next scheduled run reports anything left
-            # (e.g. a rotated link not yet copied into sources.csv).
-            [ -n "$num" ] && gh issue close "$num" \
-              --comment "Baseline accepted in run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
             exit 0
           fi
-          if [ "${{ steps.check.outputs.changed }}" = "true" ]; then
-            title="Nutrition sources changed (${{ steps.check.outputs.count }})"
+          git commit -m "data: update source freshness baseline"
+          for i in 1 2 3; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push && break
+            sleep 5
+          done
+      - name: Close the issue after a manual baseline accept
+        if: env.UPDATE_BASELINE == 'true'
+        run: |
+          num=$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number // empty')
+          [ -n "$num" ] && gh issue close "$num" --comment "Baseline accepted in $RUN_URL." || true
+
+      # ------------------------------------------------- code-only refresh
+      - name: Re-extract changed chains (code only)
+        id: refresh
+        if: env.UPDATE_BASELINE != 'true'
+        env:
+          FORCE: ${{ inputs.force_chains }}
+        run: |
+          python -m app.auto_refresh refresh --changes changes.json \
+            --force "$FORCE" ${{ inputs.dry_run && '--dry-run' || '' }}
+          cat refresh_summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Rebuild database and frontend data
+        if: steps.refresh.outputs.data_changed == 'true' && env.DRY_RUN != 'true'
+        run: python -m app.auto_refresh rebuild
+
+      - uses: actions/setup-node@v4
+        if: steps.refresh.outputs.data_changed == 'true' && env.DRY_RUN != 'true'
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Test before merging
+        if: steps.refresh.outputs.data_changed == 'true' && env.DRY_RUN != 'true'
+        run: |
+          pytest -q
+          cd frontend
+          npm ci
+          npm test
+          npm run build
+
+      - name: Re-baseline refreshed chains
+        if: env.UPDATE_BASELINE != 'true' && env.DRY_RUN != 'true'
+        run: python -m app.auto_refresh rebaseline --result refresh_result.json
+
+      - name: Commit on a branch and merge to main
+        if: env.UPDATE_BASELINE != 'true' && env.DRY_RUN != 'true'
+        env:
+          REFRESHED: ${{ steps.refresh.outputs.refreshed }}
+        run: |
+          git add data/macros.csv data/sources.csv data/source_snapshot.json \
+            data/main_database.db frontend/public/data
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          if [ -n "$REFRESHED" ]; then
+            title="data: auto-refresh $REFRESHED"
+          else
+            title="data: update source baseline (re-read, data identical)"
+          fi
+          branch="auto-refresh/$(date -u +%F)-${GITHUB_RUN_ID}"
+          git checkout -b "$branch"
+          git commit -q -m "$title" -m "Validated code-only refresh. Run: $RUN_URL"
+          git push -q -u origin "$branch"
+          {
+            cat refresh_summary.md
+            echo
+            echo "Code-only refresh, validated and tested in $RUN_URL. Merged automatically."
+          } > pr_body.md
+          if url=$(gh pr create --base main --head "$branch" --title "$title" --body-file pr_body.md); then
+            gh pr merge "$url" --merge
+            echo "Merged $url" >> "$GITHUB_STEP_SUMMARY"
+          else
+            # Actions may not be allowed to open PRs: merge the branch directly.
+            git checkout -q main
+            for i in 1 2 3; do
+              git pull -q --ff-only origin main \
+                && git merge --no-ff -q "$branch" -m "Merge branch '$branch' (auto-refresh)" \
+                && git push -q origin main && break
+              sleep 5
+            done
+            echo "Merged $branch into main (no PR)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Update the one refresh issue
+        if: env.UPDATE_BASELINE != 'true'
+        env:
+          PENDING: ${{ steps.refresh.outputs.pending }}
+        run: |
+          python -m app.auto_refresh issue --result refresh_result.json \
+            --report source_report.md --run-url "$RUN_URL" --out issue.md
+          if [ "$DRY_RUN" = "true" ]; then
+            { echo "### Issue body (dry run, not posted)"; echo; cat issue.md; } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh label create "$LABEL" --color FBCA04 \
+            --description "Nutrition source needs attention" 2>/dev/null || true
+          num=$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number // empty')
+          if [ "$PENDING" = "true" ]; then
+            n=$(python -c "import json;print(sum(o['status'] in ('fallback','human') for o in json.load(open('refresh_result.json'))['outcomes']))")
+            title="Data refresh needs you ($n chain(s))"
             if [ -z "$num" ]; then
-              gh issue create --title "$title" --label "$LABEL" \
-                --body-file source_report.md
+              gh issue create --title "$title" --label "$LABEL" --assignee "$GITHUB_REPOSITORY_OWNER" --body-file issue.md
             else
-              old=$(gh issue view "$num" --json body --jq .body)
-              if [ "$old" != "$(cat source_report.md)" ]; then
-                gh issue edit "$num" --title "$title" --body-file source_report.md
-                gh issue comment "$num" --body "Report updated by run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+              # Comment only when the list of chains changed, not on every run.
+              old=$(gh issue view "$num" --json body --jq .body | grep -o '<!-- llm-fallback-chains: .* -->' || true)
+              new=$(grep -o '<!-- llm-fallback-chains: .* -->' issue.md || true)
+              oldt=$(gh issue view "$num" --json title --jq .title)
+              gh issue edit "$num" --title "$title" --body-file issue.md
+              if [ "$old" != "$new" ] || [ "$oldt" != "$title" ]; then
+                gh issue comment "$num" --body "List updated by $RUN_URL."
               fi
             fi
           elif [ -n "$num" ]; then
-            gh issue close "$num" --comment "All sources match the baseline again."
+            gh issue close "$num" --comment "Nothing left that needs you ($RUN_URL)."
           fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-refresh
+          path: |
+            source_report.md
+            source_snapshot.current.json
+            changes.json
+            refresh_result.json
+            issue.md
+          if-no-files-found: ignore

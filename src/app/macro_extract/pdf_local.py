@@ -2,7 +2,7 @@
 
 Chains whose PDFs have a text layer and ruled tables are parsed deterministically in
 ``app.macro_extract.pdf_tables``. Scanned PDFs (no text layer) return no rows here;
-use ``--use-openai`` for those.
+those go through the human-approved ``app.llm_fallback``.
 """
 
 from __future__ import annotations
