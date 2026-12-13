@@ -136,6 +136,12 @@ export function OrderFilters({ values, onChange, restaurants, restaurantsLoading
                 checked={values.includeSauces}
                 onChange={(v) => set("includeSauces", v)}
               />
+              <ToggleRow
+                label="Outdated"
+                title="Items no longer in the chain's latest nutrition sheet, most likely off the menu"
+                checked={values.includeOutdated}
+                onChange={(v) => set("includeOutdated", v)}
+              />
               <Button
                 variant="ghost"
                 size="sm"
@@ -156,16 +162,18 @@ export function OrderFilters({ values, onChange, restaurants, restaurantsLoading
 function ToggleRow({
   label,
   hint,
+  title,
   checked,
   onChange,
 }: {
   label: string;
   hint?: React.ReactNode;
+  title?: string;
   checked: boolean;
   onChange: (v: boolean) => void;
 }) {
   return (
-    <div className="flex items-center gap-2 select-none">
+    <div className="flex items-center gap-2 select-none" title={title}>
       <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
       <span className="text-xs font-semibold">{label}</span>
       {hint ? <span className="text-[11px] text-muted-foreground">{hint}</span> : null}

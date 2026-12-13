@@ -144,6 +144,16 @@ Categories come from keyword rules in `src/app/categorize.py`. Fix misfires in `
 
 Then commit the updated `frontend/public/data/foods.json` and `frontend/public/data/order_items.json` (and `data/main_database.db` per the [MVP Data Policy](#mvp-data-policy)).
 
+### Source freshness check
+
+`.github/workflows/source-freshness.yml` runs every Monday (and on demand). It fetches
+each link in `data/sources.csv`, hashes it, follows rotating PDF links on the chains'
+own pages (BK, Popeyes, Salad Story, KFC, Pizza Hut, ...) and compares the result with
+`data/source_snapshot.json`. Anything new, changed or broken goes into one open issue
+labelled `source-freshness`. After re-extracting, run the workflow manually with
+**update_baseline** ticked to accept the new state. Locally: `python -m app.source_check`
+(add `pip install playwright && playwright install chromium` for the JS-only pages).
+
 ## Extract macros
 
 Reads `data/sources.csv` and updates `data/macros.csv`. By default uses HTTP + HTML parsing (no billable API) for chains like HulThai, MAX Burgers, LUCA, Pan Precel, Shrimp House, Pizzatopia, and merges into the existing CSV so other restaurants are left untouched.
@@ -153,6 +163,7 @@ cd src
 python -m app.extract_macros --only "HulThai" "MAX Burgers"
 ```
 
+- Merging replaces each extracted chain's rows. A row the chain's new source no longer lists is kept with `outdated=1` instead of being deleted; it flows into SQLite as `food.obsolete` and into both JSON exports as `outdated`. The site hides these by default and shows them under the **Outdated** toggle (both modules). Renamed items show up the same way: the new name is current, the old spelling becomes outdated.
 - `--no-merge`: write only rows produced in this run (overwrites unrelated restaurants' rows in the output file).
 - `--use-openai` or `MACRO_USE_OPENAI=1`: run the OpenAI Responses flow for supported PDFs (requires `OPENAI_SECRET_KEY`). Without this, PDF rows are skipped unless you extend `app.macro_extract.pdf_local`.
 

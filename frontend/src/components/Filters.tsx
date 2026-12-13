@@ -63,6 +63,8 @@ export interface FilterValues {
   maxCarbs: number;
   restaurantId: number | null;
   lowKcalIncluded: boolean;
+  /** Show items no longer in the chain's current nutrition source. */
+  includeOutdated: boolean;
   sortKey: SortKey;
   sortDir: SortDir;
 }
@@ -77,6 +79,7 @@ export const DEFAULT_FILTERS: FilterValues = {
   maxCarbs: CARBS_CEIL,
   restaurantId: null,
   lowKcalIncluded: false,
+  includeOutdated: false,
   sortKey: "protein_ratio",
   sortDir: "desc",
 };
@@ -93,6 +96,7 @@ export function toSearchParams(f: FilterValues): SearchParams {
     max_carbs: cap(f.maxCarbs, CARBS_CEIL),
     restaurant_id: f.restaurantId,
     low_kcal_included: f.lowKcalIncluded,
+    include_outdated: f.includeOutdated,
     sort_key: f.sortKey,
     sort_dir: f.sortDir,
   };
@@ -388,6 +392,7 @@ function MobileFilterDock({
       if (r) bits.push(`${spec.letter} ${r}`);
     }
     bits.push(selectedRestaurant?.name ?? "all");
+    if (values.includeOutdated) bits.push("+outdated");
     return bits;
   }, [values, selectedRestaurant]);
 
@@ -629,6 +634,22 @@ function FilterControls({
             />
           </label>
 
+          <label className="brutal-border flex cursor-pointer items-center justify-between gap-3 bg-card px-3 py-3 select-none">
+            <span className="flex flex-col">
+              <span className="text-xs font-bold uppercase tracking-wide">
+                Show outdated
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                items gone from the latest nutrition sheet
+              </span>
+            </span>
+            <Switch
+              checked={values.includeOutdated}
+              onCheckedChange={(v) => patch({ includeOutdated: v })}
+              aria-label="Show outdated items"
+            />
+          </label>
+
           <div className="flex items-center gap-2">
             <button
               onClick={() => onChange(DEFAULT_FILTERS)}
@@ -681,6 +702,18 @@ function FilterControls({
             Add-ons{" "}
             <span className="text-muted-foreground">&le;150 kcal</span>
           </span>
+        </label>
+
+        <label
+          className="flex cursor-pointer items-center gap-2 select-none"
+          title="Items no longer in the chain's latest nutrition sheet, most likely off the menu"
+        >
+          <Switch
+            checked={values.includeOutdated}
+            onCheckedChange={(v) => patch({ includeOutdated: v })}
+            aria-label="Show outdated items"
+          />
+          <span className="text-xs font-semibold">Outdated</span>
         </label>
 
         <Button

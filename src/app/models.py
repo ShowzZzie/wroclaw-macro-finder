@@ -25,6 +25,5 @@ class Food(SQLModel, table=True):
     protein_in_portion: float
     fats_in_portion: float
     carbs_in_portion: float
-    obsolete: bool = Field(
-        default=False
-    )  # for the future, if the given position was removed by the restaurant
+    # No longer in the chain's current source (macros.csv `outdated` column).
+    obsolete: bool = Field(default=False)

@@ -143,12 +143,14 @@ def reconcile_kcal(
 
 def _portion_columns(table: Sequence[Sequence[Any]]) -> tuple[int, list[int]] | None:
     """Find the header row and the indices of its per-portion columns."""
+
+    def is_portion(cell: Any) -> bool:
+        s = str(cell).replace("\n", "").lower()
+        # Rotated header cells come out reversed ("/ajcrop noitrop" in KFC 11/2026).
+        return "porc" in s or "porc" in s[::-1]
+
     for i, row in enumerate(table[:8]):
-        cols = [
-            j
-            for j, cell in enumerate(row)
-            if cell and "porc" in str(cell).replace("\n", "").lower()
-        ]
+        cols = [j for j, cell in enumerate(row) if cell and is_portion(cell)]
         if len(cols) >= 4:
             return i, cols
     return None
@@ -400,6 +402,100 @@ def parse_taco_bell_pdf(
     return parse_portion_tables(
         pdf, restaurant_name=restaurant_name, order=ORDER_TACO_BELL, name_col=1
     )
+
+
+def _sushi_corner_lines(raw: Sequence[Any]) -> list[list[Any]]:
+    """Rows pdfplumber merged into the first cell (``'Krab 195 324 8 …'``, one
+    item per line, other cells empty) are split back into one cell per column."""
+    if any(c not in (None, "") for c in raw[1:]):
+        return [list(raw)]
+    out: list[list[Any]] = []
+    for line in str(raw[0] or "").splitlines():
+        m = re.match(r"^(.*?\D)\s+((?:-?\d+(?:,\d+)?\s*){%d})$" % (len(raw) - 1), line)
+        if m:
+            out.append([m.group(1), *m.group(2).split()])
+    return out
+
+
+def parse_sushi_corner_pdf(
+    pdf: bytes, restaurant_name: str = "Sushi Corner"
+) -> list[FoodRow]:
+    """Sushi Corner's ``makro`` sheet: one portion column per nutrient, no kJ.
+
+    Each table starts with a header row whose first cell is the section name
+    (``ZESTAWY SUSHI``, ``HOSOMAKI`` …) followed by ``waga (g) | kcal | tłuszcze
+    (g) | …``. Columns are located by their header text. ``size`` stays empty
+    for dishes (the merge key is the name); condiments keep the 30 g / 30 ml
+    printed in their name as size, and names that repeat across sections
+    (``Ebi`` nigiri vs hosomaki) get the section as their size.
+    """
+    keys = {
+        KCAL: lambda h: h == "kcal",
+        FAT: lambda h: h.startswith("tłuszcze") and "nasycone" not in h,
+        CARBS: lambda h: h.startswith("węglowodany"),
+        PROTEIN: lambda h: h.startswith("białko"),
+    }
+    rows: list[FoodRow] = []
+    sections: list[str] = []
+    col: dict[str, int] = {}
+    section = ""
+    for table in _iter_tables(pdf):
+        for raw in table:
+            cells = [" ".join(str(c or "").split()).lower() for c in raw]
+            found = {
+                k: j
+                for k, test in keys.items()
+                for j, h in enumerate(cells)
+                if j > 0 and test(h)
+            }
+            if len(found) == len(keys):
+                col = found
+                section = clean_name(str(raw[0] or "")).title()
+                continue
+            if not col:
+                continue
+            for line_cells in _sushi_corner_lines(raw):
+                # Condiments print their 30 g / 30 ml portion in the name: it moves
+                # to size. "Box Karaage 300g" (3 digits) keeps it in the name.
+                name = clean_name(str(line_cells[0] or ""))
+                size = None
+                m = re.match(r"^(.*\S)\s+([1-4]?\d)\s*(g|ml)$", name)
+                if m:
+                    name, size = m.group(1), f"{m.group(2)} {m.group(3)}"
+                vals = {
+                    k: parse_number(line_cells[c]) if c < len(line_cells) else None
+                    for k, c in col.items()
+                }
+                kcal_raw, protein, fats, carbs = (
+                    vals[KCAL],
+                    vals[PROTEIN],
+                    vals[FAT],
+                    vals[CARBS],
+                )
+                if (
+                    not name
+                    or kcal_raw is None
+                    or protein is None
+                    or fats is None
+                    or carbs is None
+                ):
+                    continue
+                kcal = reconcile_kcal(kcal_raw, protein, fats, carbs, label=name)
+                if kcal is None:
+                    continue
+                rows.append(
+                    FoodRow(
+                        restaurant_name=restaurant_name,
+                        food_name=name,
+                        size=size,
+                        kcal=kcal,
+                        protein=protein,
+                        fats=fats,
+                        carbs=carbs,
+                    )
+                )
+                sections.append(section)
+    return _disambiguate(rows, sections)
 
 
 # --- coffee chains: per-size drink tables -----------------------------------------
@@ -674,6 +770,7 @@ PARSERS: dict[str, Callable[[bytes], list[FoodRow]]] = {
     "Pizza Hut": parse_pizza_hut_pdf,
     "Taco Bell": parse_taco_bell_pdf,
     "Burger King": parse_burger_king_pdf,
+    "Sushi Corner": parse_sushi_corner_pdf,
     "Starbucks": parse_starbucks_pdf,
     "Costa Coffee": parse_costa_pdf,
 }

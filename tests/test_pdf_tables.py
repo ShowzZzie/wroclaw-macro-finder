@@ -1,4 +1,10 @@
-from app.macro_extract.pdf_tables import atwater_ok, parse_number, reconcile_kcal
+from app.macro_extract.pdf_tables import (
+    _portion_columns,
+    _sushi_corner_lines,
+    atwater_ok,
+    parse_number,
+    reconcile_kcal,
+)
 
 
 def test_parse_number_handles_polish_formats():
@@ -42,6 +48,32 @@ def test_validate_rows_skips_kcal_carbs_only_chains():
     )
     assert validate_rows("Some Chain", [bad]) == []
     assert validate_rows("Pan Precel", [bad]) == [bad]
+
+
+def test_portion_columns_found_in_rotated_headers():
+    # KFC 11/2026 prints the sub-headers rotated; pdfplumber reads them reversed.
+    sub = ["", None]
+    for _ in range(8):
+        sub += ["g 001", "/ajcrop noitrop", "/]%[ ]%[\n*SWR *IR"]
+    table = [[None] * len(sub), ["title"] + [None] * (len(sub) - 1), sub]
+    found = _portion_columns(table)
+    assert found is not None
+    header_idx, cols = found
+    assert header_idx == 2
+    assert cols[:2] == [3, 6]
+    assert len(cols) == 8
+
+
+def test_sushi_corner_splits_rows_merged_into_first_cell():
+    # pdfplumber folds some Sushi Corner rows into cell 0, one item per line.
+    merged = ["Filadelfia 185 333 13 3 40 6 14 0,1\nKrab 195 324 8 1 54 11 8 1,9"]
+    merged += [None] * 8
+    lines = _sushi_corner_lines(merged)
+    assert lines[0] == ["Filadelfia", "185", "333", "13", "3", "40", "6", "14", "0,1"]
+    assert lines[1][0] == "Krab"
+    # Normal rows pass through untouched.
+    row = ["Akari", "591", "1209", "40", "7", "164", "35", "44", "1,4"]
+    assert _sushi_corner_lines(row) == [row]
 
 
 def test_starbucks_keeps_only_default_milk_variant():

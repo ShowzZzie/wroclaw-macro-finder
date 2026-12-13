@@ -49,4 +49,5 @@ def import_foods(session: Session):
                 protein=float(dic["protein"]),
                 fats=float(dic["fats"]),
                 carbs=float(dic["carbs"]),
+                obsolete=(dic.get("outdated") or "").strip() == "1",
             )
