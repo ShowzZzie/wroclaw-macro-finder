@@ -1,9 +1,0 @@
-# Web API (FastAPI + ASGI server)
-fastapi>=0.115.0
-uvicorn[standard]>=0.30.0
-
-# Database ORM (SQLite; includes SQLAlchemy + Pydantic)
-sqlmodel>=0.0.21
-
-# PDF / macro extraction pipeline
-python-dotenv>=1.0.0

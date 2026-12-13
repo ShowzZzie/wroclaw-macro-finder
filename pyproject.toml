@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "wroclaw-macro-finder"
 version = "0.1.0"
-description = "Search restaurant nutrition data around Wrocław (CLI, FastAPI, SQLite)."
+description = "Nutrition data for fast-food chains in Wrocław: extractors, SQLite, static JSON export for the web app."
 readme = "README.md"
 requires-python = ">=3.11"
 
