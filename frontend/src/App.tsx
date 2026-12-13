@@ -11,6 +11,7 @@ import {
 } from "@/components/Filters";
 import { ResultsTable } from "@/components/ResultsTable";
 import { BrandedSkeleton } from "@/components/BrandedSkeleton";
+import { DataSources } from "@/components/DataSources";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { formatInt } from "@/lib/utils";
 
@@ -131,6 +132,7 @@ export default function App() {
 
         <footer className="mt-8 text-center text-[11px] uppercase tracking-widest text-muted-foreground">
           Wroclaw Macro Finder &middot; Seasonal menus may not be included
+          <DataSources className="mt-3" />
         </footer>
       </div>
     </div>

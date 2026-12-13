@@ -12,6 +12,8 @@ export interface FoodSearchResult {
   protein_per_100_kcal: number;
   /** No longer in the chain's current nutrition source (likely off the menu). */
   outdated: boolean;
+  /** Protein/fat are our estimates (chain publishes only kcal + carbs). */
+  estimated: boolean;
 }
 
 export interface Restaurant {
@@ -50,6 +52,7 @@ interface RawFood {
   carbs: number;
   /** Absent in exports made before the flag existed. */
   outdated?: boolean;
+  estimated?: boolean;
 }
 
 // ── Singleton data cache (stale-while-revalidate) ─────────────
@@ -156,6 +159,7 @@ export async function searchFoods(
   return filtered.map((f) => ({
     ...f,
     outdated: f.outdated === true,
+    estimated: f.estimated === true,
     protein_per_100_kcal: Math.round(proteinPer100(f.kcal, f.protein) * 100) / 100,
   }));
 }

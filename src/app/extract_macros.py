@@ -16,6 +16,7 @@ from typing import Sequence
 
 from dotenv import load_dotenv
 
+from app.estimates import ESTIMATED_CHAINS, apply_estimates
 from app.macro_extract.html_scrapers import (
     dedupe_luca_food_rows,
     fetch_and_parse_hulthai,
@@ -96,6 +97,8 @@ def is_outdated(row: dict[str, str]) -> bool:
 def _food_row_to_dict(fr: FoodRow, *, outdated: bool = False) -> dict[str, str]:
     d = {k: str(v) if v is not None else "" for k, v in fr.model_dump().items()}
     d["outdated"] = "1" if outdated else ""
+    # Protein/fat of these chains come from app.estimates, not the source.
+    d["estimated"] = "1" if fr.restaurant_name in ESTIMATED_CHAINS else ""
     return d
 
 
@@ -151,12 +154,10 @@ def _pizzatopia_rows() -> list[FoodRow]:
 MANUAL_TRANSCRIPTIONS: dict[str, Path] = {
     "Pasibus": root / "data" / "manual" / "pasibus_wroclaw_2026-11.csv",
     "Salad Story": root / "data" / "manual" / "salad_story_2026-09-07.csv",
+    # FAQ poster image (kcal + carbs only); OCR mangled names, so hand-typed.
+    # Protein/fat are filled by app.estimates.
+    "Pan Precel": root / "data" / "manual" / "pan_precel_2025-12.csv",
 }
-
-
-# Chains whose source publishes only kcal + carbs; protein/fat are stored as 0,
-# so the kcal-vs-macros check cannot apply to them.
-KCAL_CARBS_ONLY = {"Pan Precel"}
 
 
 def validate_rows(chain: str, rows: Sequence[FoodRow]) -> list[FoodRow]:
@@ -165,8 +166,6 @@ def validate_rows(chain: str, rows: Sequence[FoodRow]) -> list[FoodRow]:
     Applied to every chain's rows, whatever the extractor, so OCR slips and
     inconsistent source sheets never reach macros.csv. Each drop is printed.
     """
-    if chain in KCAL_CARBS_ONLY:
-        return list(rows)
     kept: list[FoodRow] = []
     for r in rows:
         label = f"{r.food_name} {r.size or ''}".strip()
@@ -299,7 +298,7 @@ def run(
         except Exception as e:
             print(f"  fail: {e}")
             foods = []
-        foods = validate_rows(name, foods)
+        foods = validate_rows(name, apply_estimates(name, foods))
         if foods:
             incoming[name] = foods
             print(f"  -> ok: {len(foods)} foods for {name}")

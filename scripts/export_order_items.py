@@ -49,7 +49,8 @@ def main() -> None:
             f.fats_in_portion  AS fats,
             f.carbs_in_portion AS carbs,
             r.name             AS restaurant_name,
-            f.obsolete         AS outdated
+            f.obsolete         AS outdated,
+            f.estimated        AS estimated
         FROM food f
         JOIN restaurant r ON f.restaurant_id = r.id
         ORDER BY r.name, f.food_name, f.size
@@ -62,8 +63,9 @@ def main() -> None:
     for r in rows:
         item = dict(r)
         item["outdated"] = bool(item["outdated"])
+        item["estimated"] = bool(item["estimated"])
         item["category"] = categorize(
-            item["restaurant_name"], item["food_name"], overrides
+            item["restaurant_name"], item["food_name"], overrides, item["size"]
         )
         item["variant_group"] = variant_group(item["food_name"])
         item["macro_suspect"] = macro_suspect(
@@ -78,12 +80,16 @@ def main() -> None:
     n_out = sum(d["outdated"] for d in data)
     print(f"Exported {len(data)} items ({n_out} outdated) → {OUT.relative_to(ROOT)}")
     print("Categories: " + ", ".join(f"{k}={v}" for k, v in counts.most_common()))
-    used = {(d["restaurant_name"], d["food_name"].strip()) for d in data}
+    used = {
+        (d["restaurant_name"], d["food_name"].strip(), (d["size"] or "").strip())
+        for d in data
+    }
+    used |= {(r, n, "") for r, n, _ in used}  # a size-less override hits any size
     stale = sorted(k for k in overrides if k not in used)
     if stale:
         print(f"Overrides matching no item ({len(stale)}):")
-        for rest, name in stale:
-            print(f"  {rest} | {name}")
+        for rest, name, size in stale:
+            print(f"  {rest} | {name}" + (f" | {size}" if size else ""))
 
     suspects = [d for d in data if d["macro_suspect"]]
     print(f"Macro-suspect items skipped by the solver: {len(suspects)}")

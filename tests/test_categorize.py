@@ -115,7 +115,7 @@ def test_variant_group_keeps_distinct_dishes_apart() -> None:
 
 
 def test_macro_suspect() -> None:
-    assert macro_suspect(0, 0, 0, 0)
+    assert not macro_suspect(0, 0, 0, 0)  # black coffee, water
     assert macro_suspect(466, 0, 55, 0)  # Pan Precel OCR rows: protein/fat lost
     assert not macro_suspect(441, 31, 43, 16)  # Subway BBQ Chicken & Bacon
     assert not macro_suspect(18, 0, 4, 0)  # tiny values: not judged
@@ -130,3 +130,27 @@ def test_coffee_chain_drinks_and_savoury_croissants():
     assert categorize("Starbucks", "Croissant maślany") == "dessert"
     assert categorize("Costa Coffee", "Croissant z szynką i serem") == "main"
     assert categorize("Costa Coffee", "Flat black") == "drink"
+
+
+def test_size_specific_override(tmp_path: Path) -> None:
+    csv_path = tmp_path / "overrides.csv"
+    csv_path.write_text(
+        "restaurant_name,food_name,size,category\nMAX Burgers,Tatarski,40 g,sauce\n",
+        encoding="utf-8",
+    )
+    overrides = load_overrides(csv_path)
+    assert categorize("MAX Burgers", "Tatarski", overrides, "40 g") == "sauce"
+    assert categorize("MAX Burgers", "Tatarski", overrides, "202 g") == "main"
+
+
+def test_pan_precel_categories() -> None:
+    assert categorize("Pan Precel", "Z solą") == "snack"
+    assert categorize("Pan Precel", "Kinder") == "dessert"
+    assert categorize("Pan Precel", "Z miodem i orzechami") == "dessert"
+    assert categorize("Pan Precel", "Kurczak musztardowo-miodowy") == "main"
+    assert categorize("Pan Precel", "Drwal") == "main"
+
+
+def test_zero_kcal_drinks_not_suspect() -> None:
+    assert not macro_suspect(0, 0, 0, 0)
+    assert macro_suspect(0, 10, 20, 5)

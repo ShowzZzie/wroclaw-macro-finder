@@ -29,4 +29,6 @@ MACRO_CSV_FIELDS = [
     # "1" = no longer in the chain's current source; kept so the UI can show it on
     # request. Set by extract_macros' merge, never by the extractors themselves.
     "outdated",
+    # "1" = protein/fat are estimates (app.estimates), not published by the chain.
+    "estimated",
 ]

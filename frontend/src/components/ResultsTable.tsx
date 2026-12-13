@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/Stat";
 import { RestaurantBadge } from "@/components/RestaurantBadge";
 import { OutdatedTag } from "@/components/OutdatedTag";
+import { EstimatedTag } from "@/components/EstimatedTag";
 import { cn, formatInt, formatNumber } from "@/lib/utils";
 import type { FoodSearchResult, SortDir, SortKey } from "@/api/client";
 
@@ -86,6 +87,7 @@ export function ResultsTable({
                     <span className="truncate text-sm font-bold md:text-base">
                       {row.food_name}
                     </span>
+                    {row.estimated ? <EstimatedTag /> : null}
                     {row.outdated ? <OutdatedTag /> : null}
                   </div>
                   <div className="truncate text-[11px] text-muted-foreground md:text-xs">
@@ -107,18 +109,18 @@ export function ResultsTable({
                 <Stat
                   label="Protein"
                   sorted={sortedBy("protein")}
-                  value={formatNumber(row.protein)}
+                  value={`${row.estimated ? "~" : ""}${formatNumber(row.protein)}`}
                   unit="g"
                   tone="protein"
-                  title={`${row.protein.toFixed(1)} g protein`}
+                  title={`${row.estimated ? "≈ " : ""}${row.protein.toFixed(1)} g protein${row.estimated ? " (estimated)" : ""}`}
                 />
                 <Stat
                   label="Fats"
                   sorted={sortedBy("fats")}
-                  value={formatNumber(row.fats)}
+                  value={`${row.estimated ? "~" : ""}${formatNumber(row.fats)}`}
                   unit="g"
                   tone="fats"
-                  title={`${row.fats.toFixed(1)} g fats`}
+                  title={`${row.estimated ? "≈ " : ""}${row.fats.toFixed(1)} g fats${row.estimated ? " (estimated)" : ""}`}
                 />
                 <Stat
                   label="Carbs"
