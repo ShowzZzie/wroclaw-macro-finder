@@ -1,5 +1,6 @@
 from app.macro_extract.pdf_tables import (
     _portion_columns,
+    _sushi_corner_lines,
     atwater_ok,
     parse_number,
     reconcile_kcal,
@@ -61,3 +62,15 @@ def test_portion_columns_found_in_rotated_headers():
     assert header_idx == 2
     assert cols[:2] == [3, 6]
     assert len(cols) == 8
+
+
+def test_sushi_corner_splits_rows_merged_into_first_cell():
+    # pdfplumber folds some Sushi Corner rows into cell 0, one item per line.
+    merged = ["Filadelfia 185 333 13 3 40 6 14 0,1\nKrab 195 324 8 1 54 11 8 1,9"]
+    merged += [None] * 8
+    lines = _sushi_corner_lines(merged)
+    assert lines[0] == ["Filadelfia", "185", "333", "13", "3", "40", "6", "14", "0,1"]
+    assert lines[1][0] == "Krab"
+    # Normal rows pass through untouched.
+    row = ["Akari", "591", "1209", "40", "7", "164", "35", "44", "1,4"]
+    assert _sushi_corner_lines(row) == [row]
