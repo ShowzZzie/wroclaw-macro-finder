@@ -1,6 +1,7 @@
 import { Inbox, AlertTriangle } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { Stat } from "@/components/Stat";
 import { RestaurantBadge } from "@/components/RestaurantBadge";
 import { OutdatedTag } from "@/components/OutdatedTag";
@@ -26,6 +27,7 @@ export function ResultsTable({
   sortDir,
 }: ResultsTableProps) {
   const sortedBy = (key: SortKey) => (key === sortKey ? sortDir : undefined);
+  const slowFetch = useDelayedFlag(isFetching && !isLoading, 300);
 
   if (error) {
     return (
@@ -52,14 +54,18 @@ export function ResultsTable({
   }
 
   return (
-    <div className="relative">
-      {isFetching ? (
-        <div className="pointer-events-none absolute inset-x-0 -top-px h-1 overflow-hidden bg-primary/30">
-          <div className="h-full w-1/3 animate-[shimmer_1.6s_linear_infinite] bg-gradient-to-r from-transparent via-primary to-transparent" />
-        </div>
-      ) : null}
-
-      <ul className="space-y-2 md:space-y-2.5">
+    <div aria-busy={isFetching}>
+      {/*
+       * Filter changes resolve locally in a few ms, so there is no progress
+       * bar: it only ever flashed. If a refresh is ever slow enough to see,
+       * the stale list dims in place, which can't move anything.
+       */}
+      <ul
+        className={cn(
+          "space-y-2 transition-opacity duration-200 md:space-y-2.5",
+          slowFetch && "opacity-60",
+        )}
+      >
         {rows.map((row, idx) => (
           <li
             key={`${row.restaurant_name}-${row.food_name}-${row.size ?? ""}-${idx}`}
