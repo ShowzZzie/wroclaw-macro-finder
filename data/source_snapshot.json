@@ -99,6 +99,16 @@
     "discovered_url": "https://amrestcdn.azureedge.net/ph-web-ordering/Pizza_Hut_PL/2026/blackfriday/ZDJ%C4%98CIA%20PRODUKTOWE/WWW/PH%20ALERGENY_WARTOSCI%20OD%C5%BBYWCZE%20CORE%202026_03.111.pdf",
     "discovery_error": null
   },
+  "Pizzatopia": {
+    "name": "Pizzatopia",
+    "url": "https://pizzatopia.com/menu/",
+    "status": 200,
+    "error": null,
+    "content_type": "text/html",
+    "sha256": "f91823074191d35480beb65d405c264a8b54bbc06754618baf1beb8c510ffc3e",
+    "discovered_url": null,
+    "discovery_error": null
+  },
   "Popeye's": {
     "name": "Popeye's",
     "url": "https://cdn.sanity.io/files/czqk28jt/staging_plk_pl/3237a805f3d34a0a2c20bd4805dfa8ea52ae905f.pdf",
