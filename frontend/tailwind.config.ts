@@ -45,6 +45,11 @@ const config: Config = {
           DEFAULT: "hsl(var(--rank))",
           foreground: "hsl(var(--rank-foreground))",
         },
+        hero: {
+          DEFAULT: "hsl(var(--hero))",
+          foreground: "hsl(var(--hero-foreground))",
+          title: "hsl(var(--hero-title))",
+        },
         tile: {
           kcal: "hsl(var(--tile-kcal))",
           "kcal-fg": "hsl(var(--tile-kcal-foreground))",

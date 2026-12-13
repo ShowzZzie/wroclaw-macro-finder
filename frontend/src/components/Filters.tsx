@@ -405,19 +405,19 @@ function MobileFilterDock({
             "md:hidden",
             "fixed inset-x-0 bottom-0 z-40",
             "flex w-full items-center gap-2.5",
-            "border-t-[3px] border-border bg-ink px-4 py-3",
+            "border-t-[3px] border-border bg-rank px-4 py-3",
             "pb-[calc(env(safe-area-inset-bottom)+0.75rem)]",
-            "text-ink-foreground",
+            "text-rank-foreground",
             "shadow-[0_-4px_0_0_hsl(var(--accent))]",
           )}
         >
           <ChevronUp className="h-5 w-5 shrink-0" />
           <span className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate text-left">
-            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-ink-foreground">
+            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-rank-foreground">
               Filters
             </span>
             <span
-              className="truncate font-mono text-xs font-semibold text-ink-foreground/70"
+              className="truncate font-mono text-xs font-semibold text-rank-foreground/70"
               aria-hidden
             >
               {summaryBits.join(" · ")}

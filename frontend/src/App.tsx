@@ -91,10 +91,10 @@ export default function App() {
         )}
       >
         {/* ── Header ── */}
-        <header className="brutal-border brutal-shadow mb-4 bg-primary px-4 py-3 text-primary-foreground md:mb-6 md:px-7 md:py-6">
+        <header className="brutal-border brutal-shadow mb-4 bg-hero px-4 py-3 text-hero-foreground md:mb-6 md:px-7 md:py-6">
           <div className="flex items-baseline justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="truncate text-xl font-bold uppercase tracking-tight md:text-[32px]">
+              <h1 className="truncate text-hero-title text-xl font-bold uppercase tracking-tight md:text-[32px]">
                 Wroclaw Macro Finder
               </h1>
               <p className="mt-0.5 hidden text-sm font-medium opacity-80 md:block md:text-base">

@@ -239,7 +239,7 @@ export default function OrdersApp() {
   return (
     <div className="relative min-h-screen bg-background text-foreground">
       <div className="container pb-[calc(env(safe-area-inset-bottom)+5rem)] pt-4 md:py-8 md:pb-8">
-        <header className="brutal-border brutal-shadow mb-4 bg-primary px-4 py-3 text-primary-foreground md:mb-6 md:px-7 md:py-6">
+        <header className="brutal-border brutal-shadow mb-4 bg-hero px-4 py-3 text-hero-foreground md:mb-6 md:px-7 md:py-6">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <a
@@ -248,7 +248,7 @@ export default function OrdersApp() {
               >
                 <ArrowLeft className="h-3 w-3" /> Item finder
               </a>
-              <h1 className="truncate text-xl font-bold uppercase tracking-tight md:text-[32px]">
+              <h1 className="truncate text-hero-title text-xl font-bold uppercase tracking-tight md:text-[32px]">
                 Order Builder
               </h1>
               <p className="mt-0.5 hidden text-sm font-medium opacity-80 md:block md:text-base">
@@ -408,15 +408,15 @@ function MobileDock({
           className={cn(
             "md:hidden",
             "fixed inset-x-0 bottom-0 z-40 flex w-full items-center gap-2.5",
-            "border-t-[3px] border-border bg-ink px-4 py-3",
-            "pb-[calc(env(safe-area-inset-bottom)+0.75rem)] text-ink-foreground",
+            "border-t-[3px] border-border bg-rank px-4 py-3",
+            "pb-[calc(env(safe-area-inset-bottom)+0.75rem)] text-rank-foreground",
             "shadow-[0_-4px_0_0_hsl(var(--accent))]",
           )}
         >
           <ChevronUp className="h-5 w-5 shrink-0" />
           <span className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate text-left">
             <span className="text-[11px] font-bold uppercase tracking-[0.18em]">Targets</span>
-            <span className="truncate font-mono text-xs font-semibold text-ink-foreground/70" aria-hidden>
+            <span className="truncate font-mono text-xs font-semibold text-rank-foreground/70" aria-hidden>
               {summary}
             </span>
           </span>
