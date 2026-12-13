@@ -145,48 +145,6 @@ const FALLBACK_PALETTE: ReadonlyArray<{ bg: string; fg: string }> = [
   { bg: "#ec4899", fg: "#fdf2f8" },
 ];
 
-/**
- * Per-name overrides for cases where the menu_link domain points at a
- * subdomain or aggregator (e.g. amrest CDN) that doesn't host a clean logo.
- */
-const DOMAIN_OVERRIDES: Record<string, string> = {
-  kfc: "kfc.pl",
-  "burger king": "burgerking.pl",
-  "taco bell": "tacobell.pl",
-  "pizza hut": "pizzahut.pl",
-  "mcdonald's": "mcdonalds.pl",
-  mcdonalds: "mcdonalds.pl",
-  "popeye's": "popeyeschicken.pl",
-  popeyes: "popeyeschicken.pl",
-  pasibus: "pasibus.pl",
-  // pizzatopia — see comment above
-  "shrimp house": "shrimp-house.pl",
-  hulthai: "hulthai.pl",
-  luca: "lucabakery.pl",
-  "max burgers": "maxpremiumburgers.pl",
-  "pan precel": "panprecel.pl",
-  // "salad story" — S2 favicon is a generic placeholder; use monogram instead
-  // "pizzatopia" — S2 favicon is a generic placeholder; use monogram instead
-  subway: "subway.com",
-  starbucks: "starbucks.pl",
-  "costa coffee": "costacoffee.pl",
-  "sushi corner": "sushicorner.pl",
-  "wrap me!": "wrapme.pl",
-  "zahir kebab": "zahirkebab.pl",
-};
-
-/**
- * Resolve a logo URL for a restaurant via hand-curated domain
- * overrides → Google S2 favicon (sz=128). Returns null (monogram
- * fallback) for chains without a clean favicon.
- */
-export function getLogoUrl(name: string): string | null {
-  const key = name.trim().toLowerCase();
-  const host = DOMAIN_OVERRIDES[key];
-  if (!host) return null;
-  return `https://www.google.com/s2/favicons?sz=128&domain=${encodeURIComponent(host)}`;
-}
-
 function hashName(name: string): number {
   let h = 0;
   for (let i = 0; i < name.length; i++) {

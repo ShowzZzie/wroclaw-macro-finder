@@ -13,7 +13,8 @@ import { ResultsTable } from "@/components/ResultsTable";
 import { BrandedSkeleton } from "@/components/BrandedSkeleton";
 import { DataSources } from "@/components/DataSources";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { formatInt } from "@/lib/utils";
+import { useDelayedFlag } from "@/hooks/useDelayedFlag";
+import { cn, formatInt } from "@/lib/utils";
 
 export default function App() {
   const [filters, setFilters] = useState<FilterValues>(DEFAULT_FILTERS);
@@ -56,18 +57,39 @@ export default function App() {
   const totalShown = search.data?.length ?? 0;
   const totalAll = totalCountQuery.data ?? 0;
 
-  // First load with no cached data → show branded skeleton
-  if (search.isLoading && !search.data) {
+  // First load with no data yet. Data usually lands within a frame or two
+  // (localStorage cache, small JSON), so the skeleton only appears if the
+  // wait is long enough to notice, and fades in rather than popping.
+  const firstLoad = search.isLoading && !search.data;
+  const showSkeleton = useDelayedFlag(firstLoad, 200);
+  // Fade the page in only if the skeleton was on screen; otherwise it simply
+  // appears as the first paint.
+  const [skeletonSeen, setSkeletonSeen] = useState(false);
+  useEffect(() => {
+    if (showSkeleton) setSkeletonSeen(true);
+  }, [showSkeleton]);
+
+  if (firstLoad) {
     return (
       <div className="relative min-h-screen bg-background text-foreground">
-        <BrandedSkeleton />
+        {showSkeleton ? (
+          <div key="skeleton" className="duration-300 animate-in fade-in">
+            <BrandedSkeleton />
+          </div>
+        ) : null}
       </div>
     );
   }
 
   return (
     <div className="relative min-h-screen bg-background text-foreground">
-      <div className="container pb-[calc(env(safe-area-inset-bottom)+5rem)] pt-4 md:py-8 md:pb-8">
+      <div
+        key="app"
+        className={cn(
+          "container pb-[calc(env(safe-area-inset-bottom)+5rem)] pt-4 md:py-8 md:pb-8",
+          skeletonSeen && "duration-200 animate-in fade-in",
+        )}
+      >
         {/* ── Header ── */}
         <header className="brutal-border brutal-shadow mb-4 bg-primary px-4 py-3 text-primary-foreground md:mb-6 md:px-7 md:py-6">
           <div className="flex items-baseline justify-between gap-3">
