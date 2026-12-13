@@ -361,7 +361,18 @@ export default function OrdersApp() {
             error={orders.error as Error | null}
             onShare={shareOrder}
             actions={actions}
-            sort={{ mode: constraints.sort, dir: constraints.sortDir }}
+            sort={{
+              mode: constraints.sort,
+              dir: constraints.sortDir,
+              // Tile clicks: a new metric starts high-first, the active one flips.
+              onSort: (mode) =>
+                setConstraints({
+                  ...constraints,
+                  sort: mode,
+                  sortDir:
+                    mode === constraints.sort && constraints.sortDir === "desc" ? "asc" : "desc",
+                }),
+            }}
           />
         </section>
 

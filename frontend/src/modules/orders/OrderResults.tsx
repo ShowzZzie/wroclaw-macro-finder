@@ -37,6 +37,8 @@ import {
 export interface SortInfo {
   mode: SortMode;
   dir: SortDir;
+  /** Clicking a total tile sorts by it (high first, then flips). */
+  onSort?: (mode: SortMode) => void;
 }
 
 /** Per-item and per-restaurant actions shown on each card. */
@@ -189,6 +191,27 @@ function fullName(it: OrderItem, qty = 1): string {
 /** The tile's sort arrow, when results are sorted by its metric. */
 function sortedOn(sort: SortInfo | undefined, mode: SortMode): SortDir | undefined {
   return sort && sort.mode === mode ? sort.dir : undefined;
+}
+
+const SORT_LABEL: Partial<Record<SortMode, string>> = {
+  kcal: "kcal",
+  protein: "protein",
+  fats: "fat",
+  carbs: "carbs",
+  density: "protein per 100 kcal",
+};
+
+/** Props that turn a total tile into a sort button. */
+function sortTile(sort: SortInfo | undefined, mode: SortMode) {
+  const onSort = sort?.onSort;
+  if (!onSort) return { sorted: sortedOn(sort, mode) };
+  const active = sort.mode === mode;
+  const next: SortDir = active && sort.dir === "desc" ? "asc" : "desc";
+  return {
+    sorted: sortedOn(sort, mode),
+    onClick: () => onSort(mode),
+    actionLabel: `Sort by ${SORT_LABEL[mode]}, ${next === "desc" ? "high" : "low"} first`,
+  };
 }
 
 /** Collapse a doubled item into one line with a quantity. */
@@ -359,14 +382,14 @@ export function OrderCard({
         <div className="flex items-stretch">
           <Stat
             label="Kcal"
-            sorted={sortedOn(sort, "kcal")}
+            {...sortTile(sort, "kcal")}
             value={formatInt(totals.kcal)}
             tone="neutral"
             className={cn(missed("kcal") && "underline decoration-2")}
           />
           <Stat
             label="Protein"
-            sorted={sortedOn(sort, "protein")}
+            {...sortTile(sort, "protein")}
             value={formatNumber(totals.protein)}
             unit="g"
             tone="protein"
@@ -374,7 +397,7 @@ export function OrderCard({
           />
           <Stat
             label="Fats"
-            sorted={sortedOn(sort, "fats")}
+            {...sortTile(sort, "fats")}
             value={formatNumber(totals.fats)}
             unit="g"
             tone="fats"
@@ -382,7 +405,7 @@ export function OrderCard({
           />
           <Stat
             label="Carbs"
-            sorted={sortedOn(sort, "carbs")}
+            {...sortTile(sort, "carbs")}
             value={formatNumber(totals.carbs)}
             unit="g"
             tone="carbs"
@@ -390,7 +413,7 @@ export function OrderCard({
           />
           <Stat
             label="P/100"
-            sorted={sortedOn(sort, "density")}
+            {...sortTile(sort, "density")}
             value={formatNumber(order.proteinPer100)}
             tone="primary"
             size="lg"

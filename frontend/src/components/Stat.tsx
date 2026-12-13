@@ -51,6 +51,10 @@ interface StatProps extends VariantProps<typeof tile> {
   title?: string;
   /** Set on the tile whose metric the list is sorted by. */
   sorted?: "asc" | "desc";
+  /** Makes the tile a sort button. */
+  onClick?: () => void;
+  /** Accessible name when the tile is a button. */
+  actionLabel?: string;
 }
 
 export function Stat({
@@ -63,18 +67,26 @@ export function Stat({
   className,
   title,
   sorted,
+  onClick,
+  actionLabel,
 }: StatProps) {
   const toneKey = tone ?? "neutral";
   const SortIcon = sorted === "asc" ? ArrowUp : ArrowDown;
+  const Tag = onClick ? "button" : "div";
   return (
-    <div
+    <Tag
+      {...(onClick
+        ? { type: "button" as const, onClick, "aria-label": actionLabel, "aria-pressed": !!sorted }
+        : {})}
       className={cn(
         tile({ tone, size }),
         // A bar along the bottom ties the tile to the active sort.
         sorted && "shadow-[inset_0_-3px_0_0_currentColor]",
+        onClick &&
+          "cursor-pointer transition-[filter] hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:hover:brightness-125",
         className,
       )}
-      title={title}
+      title={title ?? actionLabel}
     >
       <span className={cn("flex items-baseline gap-0.5", valueColor[toneKey])}>
         <span className={valueText({ size })}>{value}</span>
@@ -99,6 +111,6 @@ export function Stat({
           </>
         ) : null}
       </span>
-    </div>
+    </Tag>
   );
 }
