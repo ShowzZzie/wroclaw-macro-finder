@@ -90,7 +90,10 @@ export function ResultsTable({
                 />
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-sm font-bold md:text-base">
+                    <span
+                      className="truncate text-sm font-bold md:text-base"
+                      title={row.food_name}
+                    >
                       {row.food_name}
                     </span>
                     {row.estimated ? <EstimatedTag /> : null}

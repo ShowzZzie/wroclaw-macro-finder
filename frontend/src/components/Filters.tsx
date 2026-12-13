@@ -405,19 +405,19 @@ function MobileFilterDock({
             "md:hidden",
             "fixed inset-x-0 bottom-0 z-40",
             "flex w-full items-center gap-2.5",
-            "border-t-[3px] border-border bg-foreground px-4 py-3",
+            "border-t-[3px] border-border bg-ink px-4 py-3",
             "pb-[calc(env(safe-area-inset-bottom)+0.75rem)]",
-            "text-primary",
+            "text-ink-foreground",
             "shadow-[0_-4px_0_0_hsl(var(--accent))]",
           )}
         >
           <ChevronUp className="h-5 w-5 shrink-0" />
           <span className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate text-left">
-            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
+            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-ink-foreground">
               Filters
             </span>
             <span
-              className="truncate font-mono text-xs font-semibold text-primary/70"
+              className="truncate font-mono text-xs font-semibold text-ink-foreground/70"
               aria-hidden
             >
               {summaryBits.join(" · ")}
@@ -482,7 +482,7 @@ function MobileFilterDock({
           <button
             onClick={() => setOpen(false)}
             className={cn(
-              "brutal-border w-full bg-foreground py-3.5 text-primary",
+              "brutal-border w-full bg-ink py-3.5 text-ink-foreground",
               "text-sm font-bold uppercase tracking-[0.18em]",
               "shadow-[4px_4px_0_hsl(var(--accent))]",
               "active:translate-x-0.5 active:translate-y-0.5",
@@ -770,7 +770,7 @@ function SortPickerSegmented({ value, dir, onPick }: SortPickerProps) {
             className={cn(
               "flex items-center gap-1.5 border-r border-border px-3 py-2 text-[11px] font-bold uppercase tracking-wide transition-colors last:border-r-0 md:px-4 md:text-xs",
               active
-                ? "bg-foreground text-primary"
+                ? "bg-ink text-ink-foreground"
                 : "bg-card text-muted-foreground hover:bg-muted",
             )}
           >
@@ -814,7 +814,7 @@ function DirectionToggle({
                 ? "px-3 py-2.5 text-xs"
                 : "px-3 py-2 text-[11px] md:text-xs",
               active
-                ? "bg-foreground text-primary"
+                ? "bg-ink text-ink-foreground"
                 : "bg-card text-muted-foreground hover:bg-muted",
             )}
           >
@@ -845,7 +845,7 @@ function SortChips({ value, dir, onPick }: SortPickerProps) {
               i < 3 ? "col-span-2" : "col-span-3",
               "text-xs font-bold uppercase tracking-wide transition-colors",
               active
-                ? "bg-foreground text-primary"
+                ? "bg-ink text-ink-foreground"
                 : "bg-card text-foreground active:bg-muted",
             )}
           >

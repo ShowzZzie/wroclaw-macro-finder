@@ -29,7 +29,14 @@ import {
   type OrderConstraints,
   type OrderItem,
   type SolveResult,
+  type SortDir,
+  type SortMode,
 } from "./solver";
+
+export interface SortInfo {
+  mode: SortMode;
+  dir: SortDir;
+}
 
 /** Per-item and per-restaurant actions shown on each card. */
 export interface CardActions {
@@ -48,9 +55,18 @@ interface Props {
   error: Error | null;
   onShare?: (order: Order) => void;
   actions?: CardActions;
+  sort?: SortInfo;
 }
 
-export function OrderResults({ result, isLoading, isFetching, error, onShare, actions }: Props) {
+export function OrderResults({
+  result,
+  isLoading,
+  isFetching,
+  error,
+  onShare,
+  actions,
+  sort,
+}: Props) {
   if (error) {
     return (
       <EmptyState
@@ -95,7 +111,7 @@ export function OrderResults({ result, isLoading, isFetching, error, onShare, ac
       ) : null}
 
       {result.exact.length > 0 ? (
-        <OrderList orders={result.exact} onShare={onShare} actions={actions} />
+        <OrderList orders={result.exact} onShare={onShare} actions={actions} sort={sort} />
       ) : (
         <p className="brutal-border bg-card px-4 py-3 text-sm font-semibold">
           No exact matches. The closest orders are below.
@@ -118,6 +134,7 @@ export function OrderResults({ result, isLoading, isFetching, error, onShare, ac
             offset={result.exact.length}
             onShare={onShare}
             actions={actions}
+            sort={sort}
           />
         </section>
       ) : null}
@@ -130,11 +147,13 @@ function OrderList({
   offset = 0,
   onShare,
   actions,
+  sort,
 }: {
   orders: Order[];
   offset?: number;
   onShare?: (order: Order) => void;
   actions?: CardActions;
+  sort?: SortInfo;
 }) {
   return (
     <ul className="space-y-2 md:space-y-2.5">
@@ -145,6 +164,7 @@ function OrderList({
           rank={offset + i + 1}
           onShare={onShare}
           actions={actions}
+          sort={sort}
         />
       ))}
     </ul>
@@ -157,6 +177,16 @@ const DIM_LABEL: Record<Dim, { label: string; unit: string }> = {
   carbs: { label: "carbs", unit: "g" },
   fats: { label: "fats", unit: "g" },
 };
+
+/** "2× 9 McNuggets® · 150 g": the whole name, for tooltips. */
+function fullName(it: OrderItem, qty = 1): string {
+  return `${qty > 1 ? `${qty}× ` : ""}${it.food_name}${it.size ? ` · ${it.size}` : ""}`;
+}
+
+/** The tile's sort arrow, when results are sorted by its metric. */
+function sortedOn(sort: SortInfo | undefined, mode: SortMode): SortDir | undefined {
+  return sort && sort.mode === mode ? sort.dir : undefined;
+}
 
 /** Collapse a doubled item into one line with a quantity. */
 function groupItems(items: OrderItem[]): { item: OrderItem; qty: number }[] {
@@ -174,6 +204,7 @@ export function OrderCard({
   rank,
   onShare,
   actions,
+  sort,
   as: Tag = "li",
 }: {
   order: Order;
@@ -181,6 +212,7 @@ export function OrderCard({
   rank: number | null;
   onShare?: (order: Order) => void;
   actions?: CardActions;
+  sort?: SortInfo;
   as?: "li" | "div";
 }) {
   const { totals } = order;
@@ -240,7 +272,7 @@ export function OrderCard({
                   title="Pick items you don't want and see alternatives"
                   className={cn(
                     "ml-1 flex h-6 items-center gap-1 border-2 border-border px-1.5 text-[10px] font-bold uppercase tracking-wide",
-                    swapping ? "bg-foreground text-primary" : "bg-card hover:bg-muted",
+                    swapping ? "bg-ink text-ink-foreground" : "bg-card hover:bg-muted",
                   )}
                 >
                   <Repeat className="h-3 w-3" /> {swapping ? "Done" : "Swap"}
@@ -283,20 +315,23 @@ export function OrderCard({
                       onClick={() => toggleMark(it)}
                       className={cn(
                         "flex h-4 w-4 shrink-0 items-center justify-center self-center border-2 border-border",
-                        marked.has(itemId(it)) ? "bg-foreground text-primary" : "bg-card",
+                        marked.has(itemId(it)) ? "bg-ink text-ink-foreground" : "bg-card",
                       )}
                     >
                       {marked.has(itemId(it)) ? <Check className="h-3 w-3" /> : null}
                     </button>
                   ) : null}
                   <span
+                    title={fullName(it, qty)}
                     className={cn(
-                      "min-w-0 truncate",
+                      "min-w-0 break-words",
                       swapping && marked.has(itemId(it)) && "text-muted-foreground line-through",
                     )}
                   >
                     {qty > 1 ? (
-                      <span className="mr-1 font-mono font-bold text-primary">{qty}×</span>
+                      <span className="mr-1.5 inline-block bg-ink px-1 font-mono text-xs font-bold text-ink-foreground">
+                        {qty}×
+                      </span>
                     ) : null}
                     <span className="font-bold">{it.food_name}</span>
                     {it.size ? (
@@ -318,12 +353,14 @@ export function OrderCard({
         <div className="flex items-stretch">
           <Stat
             label="Kcal"
+            sorted={sortedOn(sort, "kcal")}
             value={formatInt(totals.kcal)}
             tone="neutral"
             className={cn(missed("kcal") && "underline decoration-2")}
           />
           <Stat
             label="Protein"
+            sorted={sortedOn(sort, "protein")}
             value={formatNumber(totals.protein)}
             unit="g"
             tone="protein"
@@ -331,6 +368,7 @@ export function OrderCard({
           />
           <Stat
             label="Fats"
+            sorted={sortedOn(sort, "fats")}
             value={formatNumber(totals.fats)}
             unit="g"
             tone="fats"
@@ -338,6 +376,7 @@ export function OrderCard({
           />
           <Stat
             label="Carbs"
+            sorted={sortedOn(sort, "carbs")}
             value={formatNumber(totals.carbs)}
             unit="g"
             tone="carbs"
@@ -345,6 +384,7 @@ export function OrderCard({
           />
           <Stat
             label="P/100"
+            sorted={sortedOn(sort, "density")}
             value={formatNumber(order.proteinPer100)}
             tone="primary"
             size="lg"
@@ -412,7 +452,7 @@ function SwapPanel({
             >
               <span className="min-w-0">
                 {groupItems(o.items).map(({ item: it, qty }, i) => (
-                  <span key={itemId(it)}>
+                  <span key={itemId(it)} title={fullName(it, qty)}>
                     {i > 0 ? <span className="text-muted-foreground"> + </span> : null}
                     <span className={cn(kept.has(itemId(it)) ? "text-muted-foreground" : "font-bold")}>
                       {qty > 1 ? `${qty}× ` : ""}
@@ -454,7 +494,7 @@ function IconButton({
       title={label}
       className={cn(
         "flex h-6 w-6 shrink-0 items-center justify-center hover:text-foreground",
-        active ? "bg-foreground text-primary hover:text-primary" : "text-muted-foreground",
+        active ? "bg-ink text-ink-foreground hover:text-ink-foreground" : "text-muted-foreground",
       )}
     >
       {children}

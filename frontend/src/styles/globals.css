@@ -25,6 +25,10 @@
     --input: 0 0% 10%;
     --ring: 74 90% 60%;
     --radius: 0px;
+    /* "Ink": selected chips, rank column, mobile dock. Black + lime here,
+       lime + black in dark mode (black-on-dark would vanish). */
+    --ink: 0 0% 10%;
+    --ink-foreground: 74 90% 60%;
 
     --brutalist-shadow: 4px 4px 0 hsl(0 0% 10%);
     --brutalist-shadow-hover: 6px 6px 0 hsl(0 0% 10%);
@@ -33,28 +37,30 @@
 
   .dark {
     --background: 0 0% 7%;
-    --foreground: 0 0% 95%;
-    --card: 0 0% 11%;
-    --card-foreground: 0 0% 95%;
-    --popover: 0 0% 11%;
-    --popover-foreground: 0 0% 95%;
-    --primary: 74 40% 46%;
-    --primary-foreground: 0 0% 95%;
-    --secondary: 0 0% 15%;
-    --secondary-foreground: 0 0% 95%;
-    --muted: 0 0% 15%;
-    --muted-foreground: 0 0% 55%;
-    --accent: 338 70% 56%;
+    --foreground: 0 0% 96%;
+    --card: 0 0% 12%;
+    --card-foreground: 0 0% 96%;
+    --popover: 0 0% 12%;
+    --popover-foreground: 0 0% 96%;
+    --primary: 74 85% 58%;
+    --primary-foreground: 0 0% 8%;
+    --secondary: 0 0% 17%;
+    --secondary-foreground: 0 0% 96%;
+    --muted: 0 0% 17%;
+    --muted-foreground: 0 0% 70%;
+    --accent: 338 80% 62%;
     --accent-foreground: 0 0% 100%;
-    --destructive: 0 62% 50%;
+    --destructive: 0 72% 58%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 24%;
-    --input: 0 0% 24%;
-    --ring: 74 40% 46%;
+    --border: 0 0% 42%;
+    --input: 0 0% 42%;
+    --ring: 74 85% 58%;
+    --ink: 74 85% 58%;
+    --ink-foreground: 0 0% 8%;
 
     --brutalist-shadow: 4px 4px 0 hsl(0 0% 0%);
     --brutalist-shadow-hover: 6px 6px 0 hsl(0 0% 0%);
-    --brutalist-border: 3px solid hsl(0 0% 24%);
+    --brutalist-border: 3px solid hsl(0 0% 42%);
   }
 }
 
