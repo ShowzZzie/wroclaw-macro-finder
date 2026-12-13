@@ -1,203 +1,157 @@
 # Wrocław Macro Finder
+
 [![CI](https://github.com/ShowzZzie/wroclaw-macro-finder/actions/workflows/ci.yml/badge.svg)](https://github.com/ShowzZzie/wroclaw-macro-finder/actions/workflows/ci.yml)
 
-Find high-protein, low-kcal items at restaurants around Wrocław. Filter by max kcal, min protein, restaurant, and sort by protein density or total protein per portion.
+Nutrition data from the fast-food and restaurant chains I eat at in Wrocław, in one place, so I can pick something that fits my macros without opening 19 PDFs.
 
-**Live demo:** https://wroclaw-macro-finder.vercel.app
+Live: https://wroclaw-macro-finder.vercel.app
 
-## Screenshots
+Two views:
 
-| Desktop | Tablet |
+- **Item finder** (`#/`): every menu item, filtered by max kcal and min/max protein, fats and carbs, one restaurant or all, sorted by protein per 100 kcal, protein, fats, carbs or kcal (high or low first). Toggles for add-ons ≤150 kcal and outdated items.
+- **Order builder** (`#/orders`): finds 1 to 5 items from **one** restaurant whose total hits a kcal range and protein/carbs/fats targets (each off, min, max or range). Options: close matches within ±kcal/±g tolerance, the same item twice, drinks, sauces & extras, outdated items. Sort by protein per kcal, closest to target, protein, kcal, fat or carbs, either direction. Per result: pin an item (must include), ban an item, hide a restaurant, swap one item for alternatives. **Share** copies a link that restores the constraints and, optionally, one picked order.
+
+Both views have a dark mode and a **Data sources & dates** footer listing each chain's source and how fresh it is.
+
+| Item finder | Order builder |
 |---|---|
-| ![Desktop](docs/screenshots/desktop.png) | ![Tablet](docs/screenshots/tablet.png) |
+| ![Item finder](docs/screenshots/desktop.png) | ![Order builder](docs/screenshots/orders-desktop.png) |
 
-| Mobile · default | Mobile · filter sheet |
+| Mobile · item finder | Mobile · order builder |
 |---|---|
-| ![Mobile](docs/screenshots/mobile.png) | ![Mobile sheet](docs/screenshots/mobile-sheet.png) |
+| ![Mobile item finder](docs/screenshots/mobile.png) | ![Mobile order builder](docs/screenshots/orders-mobile.png) |
 
-On mobile, the filter controls collapse into a chunky bottom pill (`FILTERS · ≤800 · ≥30g · all`) that opens a full-screen sheet — every control stays under thumb, and the sort options spell out exactly what they do (protein per 100 kcal, protein in portion, kcal ascending, kcal descending).
+## Data coverage
 
-## Overview
+19 chains, 2,292 rows (2,161 current, 131 marked outdated). Item counts and dates as of Dec 13 2026; `data/sources.csv` is the source of truth.
 
-Two parts in this repo:
+| Chain | Items | Data as of | How it's read |
+|---|---:|---|---|
+| Burger King | 165 | 2026-12-07 | PDF, pdfplumber parser |
+| Costa Coffee | 144 | 2026-11-26 | PDF parser (default milk / milk-free only) |
+| HulThai | 25 | 2026-12-12 | HTML scraper |
+| KFC | 331 (93 outdated) | 2026-11-23 | PDF parser |
+| LUCA | 36 | 2026-12-12 | HTML scraper (per-product pages) |
+| MAX Burgers | 132 | 2026-12-12 | HTML scraper |
+| McDonald's | 224 | 2026-11-16 | PDF parser |
+| Pan Precel | 60 | 2025-12 | Hand-typed from an image; protein/fat **estimated** |
+| Pasibus | 99 | 2026-11 | Scanned PDF, hand-typed CSV |
+| Pizza Hut | 80 | 2026-03 | PDF parser (full-size pizzas skipped: no portion weight) |
+| Pizzatopia | 1 | 2026-12-13 | Hand-typed (only the High Protein pizza has macros) |
+| Popeye's | 169 | 2026-10-22 | PDF parser |
+| Salad Story | 127 | 2026-09-07 | Scanned PDF, hand-typed CSV |
+| Shrimp House | 13 | 2026-12-12 | Images, OCR (tesseract) |
+| Starbucks | 361 | 2026-10 | PDF parser (default 1.5% milk only) |
+| Subway | 59 | 2024-05 | PDF, no parser; rows maintained by hand (still the current sheet); 30cm = 2× 15cm per Subway's footnote |
+| Sushi Corner | 142 | 2025-08-28 | PDF parser |
+| Taco Bell | 86 | 2026-12-12 | PDF parser |
+| Wrap Me! | 38 (all outdated) | 2026-05 | Source gone from the site; kept, hidden by default |
 
-- **Static SPA (`frontend/`)** — Vite + React + TypeScript. The deployed app is purely static: it loads a single bundled JSON file at runtime and filters in-browser.
-- **Python toolkit (`src/`, `scripts/`)** — interactive CLI, FastAPI dev server, deterministic macro extractors (HTML scrapers + PDF parsing), and the SQLite database the frontend's JSON is exported from.
+Row flags:
 
-You only need Python locally if you are refreshing data or running the API/CLI. The deployed site needs nothing beyond static hosting.
+- **Outdated** (`outdated=1`): the chain's current source no longer lists the item (or it was renamed). Rows are never deleted on refresh; they are flagged, hidden by default and shown with the **Outdated** toggle.
+- **Estimated** (`estimated=1`): protein/fat are ours, not the chain's. Only Pan Precel (publishes kcal + carbs only), modelled in `src/app/estimates.py`. Shown with a **~ Est.** badge and `~` before the numbers.
+- **Data as of**: the date the chain published its sheet, or when we last read it if the sheet has no date. Filenames lie (McDonald's PDF is still named `8-11-2023`), so check the PDF itself.
 
-## Data
+Not covered and why (Dec 2026): Domino's (allergens only), North Fish (site cert expired), Bobby Burger (no official data), Żabka (no nutrition on site).
 
-Macros come from each restaurant's public sources via a deterministic pipeline (HTML scrapers + PDF parsing). A weekly GitHub Action re-extracts changed sources by code and merges them when they pass validation; anything code can't read waits for an owner-approved LLM run (see [Automatic refresh](#automatic-refresh)).
-
-## Data flow
+## How it works
 
 ```
-sources.csv ──▶ extractors ──▶ macros.csv ──▶ ingest ──▶ SQLite
-                                                            │
-                                            export_static_json.py
-                                                            ▼
-                                          frontend/public/data/foods.json
-                                                            │
-                                                       npm run build
-                                                            ▼
-                                                Vercel static deploy
+data/sources.csv            one row per chain: source link, format, notes, Data as of
+        │
+        ▼  python -m app.extract_macros       (HTML scrapers, pdfplumber parsers, OCR,
+        │                                      newest data/manual/<chain>_<date>.csv)
+data/macros.csv             every item: restaurant, name, size, kcal, P, F, C, outdated, estimated
+        │
+        ▼  python -m app.auto_refresh rebuild (= ingest + both exports)
+data/main_database.db       SQLite, tracked in git
+        │
+        ▼  scripts/export_static_json.py, scripts/export_order_items.py
+frontend/public/data/       foods.json, order_items.json, chains.json
+        │
+        ▼  merge to main → Vercel builds frontend/ and serves it as static files
 ```
 
-## Data layout
+The site is a static Vite + React + TypeScript SPA. It loads the JSON once (network-first, so a data deploy shows up immediately) and does everything in the browser. The order builder's search runs in a Web Worker (`frontend/src/modules/orders/solver.worker.ts`). No Python runs in production.
 
-| Path | Role |
-|------|------|
-| `data/sources.csv` | Restaurants, links to macro sources, formats, notes |
-| `data/macros.csv` | Per-item nutrition (produced before or alongside DB ingest) |
-| `data/main_database.db` | SQLite database (paths resolved relative to project root in `app/db.py`) |
-| `frontend/public/data/foods.json` | Static export consumed by the deployed SPA |
+Repo layout:
 
-## Run the frontend
+| Path | What |
+|---|---|
+| `src/app/extract_macros.py` | Extraction entry point; picks the extractor per chain, applies estimates, validates, merges into `macros.csv` |
+| `src/app/macro_extract/` | `html_scrapers.py` (HulThai, MAX, LUCA), `pdf_tables.py` (per-chain PDF parsers), `image_pipeline.py` (OCR) |
+| `src/app/categorize.py` | Keyword rules: main / side / drink / sauce / extra… for the order builder |
+| `src/app/source_check.py` | Hashes every source and compares with `data/source_snapshot.json` |
+| `src/app/auto_refresh.py` | Code-only refresh + validation, issue rendering, rebaseline, rebuild |
+| `src/app/llm_fallback.py` | Claude reads a source code can't; only runs after owner approval |
+| `src/app/api.py`, `src/main.py` | FastAPI dev server and interactive CLI (local only, not used by the site) |
+| `data/manual/` | Hand-typed chains (`<chain>_<date>.csv`, newest wins) and `category_overrides.csv` |
+| `frontend/` | The SPA. `src/modules/orders/` is the order builder |
 
-The deployed app is fully static — no backend required.
+## Run locally
 
-Requirements: **Node.js 20+**, **npm**.
+Python side (needed only to touch data), with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv sync --extra dev                 # add --extra extract for OCR (also needs tesseract + Polish data)
+uv run pytest
+uv run ruff check . && uv run ruff format --check . && uv run mypy src/
+```
+
+Frontend (Node 20+):
 
 ```bash
 cd frontend
-npm install
-npm run dev          # http://localhost:5173
+npm ci
+npm run dev                         # http://localhost:5173, serves public/data/*.json
+npm test                            # vitest: solver + share-link encoding
+npm run build                       # tsc + vite → frontend/dist
 ```
 
-The dev server serves `frontend/public/data/foods.json` directly. To regenerate that file from SQLite, see [Refresh the data](#refresh-the-data).
-
-Production build:
+Optional local tools:
 
 ```bash
-npm run build        # static files in frontend/dist/
-npm run preview
+cd src && uv run python main.py     # interactive CLI search; --reingest-database rebuilds SQLite
+cd src && uv run uvicorn app.api:app --reload   # http://127.0.0.1:8000/docs
 ```
 
-## Run the Python toolkit
-
-For the interactive CLI, the FastAPI dev server, and the macro extractors.
-
-Requirements: **Python 3.11+**.
+## Updating data by hand
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate    # Windows: .venv\Scripts\activate
-pip install -e .
+uv run python -m app.extract_macros --only "KFC" "Burger King"   # re-extract, merge into macros.csv
+uv run python -m app.auto_refresh rebuild                        # SQLite + all three JSON files
+uv run python scripts/export_order_items.py --list main          # review one order-builder category
 ```
 
-### Interactive CLI
+Then bump **Data as of** in `data/sources.csv` for the chains you touched and commit `data/` plus `frontend/public/data/`. After re-extracting or changing a source link, accept the new state as the freshness baseline (dispatch **Source refresh** with `update_baseline`, or `uv run python -m app.source_check --update --only "<chain>"`).
 
-```bash
-cd src
-python main.py
-```
+- Merging replaces only the extracted chains' rows; anything the new source no longer lists becomes `outdated`. `--no-merge` writes only this run's rows (wipes other chains from the output).
+- Hand-typed chain: add a newer `data/manual/<chain>_<YYYY-MM-DD>.csv` (same columns as `macros.csv`); the newest file wins.
+- Wrong order-builder category: add a line to `data/manual/category_overrides.csv` (`restaurant_name,food_name,size,category`).
+- New PDF chain: add a parser to `PARSERS` in `src/app/macro_extract/pdf_tables.py`, a row to `sources.csv`, and a test in `tests/test_pdf_tables.py`.
 
-Re-import both CSVs into the database (sources first, then foods):
+## Automatic refresh
 
-```bash
-cd src
-python main.py --reingest-database
-```
+Two GitHub Actions workflows. **No LLM is ever called without the owner's approval.**
 
-The CLI prompts for max kcal, min protein, optional restaurant id, low-kcal add-on inclusion, result limit, and sort mode.
+**Source refresh** (`.github/workflows/source-freshness.yml`), Mondays 06:00 UTC and on demand:
 
-### HTTP API (development only)
+1. `app.source_check` fetches every source, follows rotating PDF links on the chains' own pages (BK, Popeyes, KFC, Pizza Hut, McDonald's, Pasibus, Salad Story) and compares hashes with `data/source_snapshot.json`.
+2. `app.auto_refresh refresh` re-runs the **code-only** extractor for each changed chain and validates: kcal must match 4·P + 4·C + 9·F (at most 15% of rows dropped), item count can't fall below half or double, at most 40% of items may turn outdated, no all-zero, duplicate or impossible rows.
+3. Chains that pass go to an `auto-refresh/<date>-<run>` branch, get SQLite + JSON rebuilt, `pytest` and the frontend build run, then a PR is opened and merged (merge commit). Vercel deploys. Branches are kept.
+4. Everything else lands in **one** open issue labelled `source-freshness`: chains needing the LLM fallback (scanned sources, extractor errors, failed validation) and chains needing a human (broken link, link gone from the site).
 
-Useful for poking at the data with curl or via http://127.0.0.1:8000/docs.
+Dispatch inputs: `force_chains` (re-extract even if unchanged), `dry_run`, `update_baseline`.
 
-```bash
-cd src
-uvicorn app.api:app --reload --host 127.0.0.1 --port 8000
-```
+**LLM fallback** (`.github/workflows/llm-fallback.yml`) runs only when the repo owner comments `/approve-llm` (all waiting chains) or `/approve-llm Pasibus, Salad Story` on that issue, or dispatches it by hand. It sends the source to Claude (`claude-opus-5-5`, structured JSON output), applies the same validation, reports token cost and opens a PR for review. It never merges. Needs the repo secret `ANTHROPIC_API_KEY` (install locally with `uv sync --extra llm`).
 
-Example:
+## Deploy
 
-```http
-GET /foods/search?max_kcal=800&min_protein=40&limit=10&sort_by=protein_ratio_desc
-```
+Vercel, static (`vercel.json`): build `cd frontend && npm ci && npm run build`, output `frontend/dist`. Every merge to `main` deploys to production. CI (`.github/workflows/ci.yml`) runs ruff, mypy, pytest, typecheck, vitest and the build on every PR.
 
-The API also exposes `GET /restaurants`. **Note:** the deployed frontend does not use this API — it reads `foods.json` directly. The API exists for local tooling and exploratory work.
+## Notes
 
-### Refresh the data
-
-After re-extracting or re-ingesting, re-export the static JSON the SPA consumes:
-
-```bash
-python scripts/export_static_json.py
-```
-
-The Order Builder (`#/orders`) reads its own file, with each item's category (main / side / drink / sauce…), size-variant group and a flag for implausible macros:
-
-```bash
-python scripts/export_order_items.py              # prints category counts + skipped items
-python scripts/export_order_items.py --list main  # review one category
-```
-
-Categories come from keyword rules in `src/app/categorize.py`. Fix misfires in `data/manual/category_overrides.csv` (`restaurant_name,food_name,category`).
-
-Then commit the updated `frontend/public/data/foods.json` and `frontend/public/data/order_items.json` (and `data/main_database.db` per the [MVP Data Policy](#mvp-data-policy)).
-
-### Automatic refresh
-
-`.github/workflows/source-freshness.yml` (**Source refresh**) runs every Monday and on demand:
-
-1. `app.source_check` fetches every link in `data/sources.csv`, follows rotating PDF links on the chains' own pages (BK, Popeyes, KFC, Pizza Hut, ...) and compares hashes with `data/source_snapshot.json`.
-2. `app.auto_refresh` re-runs the **code-only** extractor of each changed chain and validates the rows: kcal must match 4×protein + 4×carbs + 9×fat (at most 15 % of rows dropped), the item count may not swing below half or above double, at most 40 % of current items may turn `outdated`, no all-zero, duplicate or impossible rows.
-3. Chains that pass are merged to `main` on an `auto-refresh/<date>-<run>` branch (PR + merge commit; branches are kept), after SQLite, the JSON exports, `pytest` and the frontend build. Vercel deploys. Their baseline is updated.
-4. Everything else goes into **one** open issue labelled `source-freshness`: chains that need the LLM fallback (scanned/typed-in sources, extractor errors, failed validation) and chains that need a human (broken link, link gone from the site).
-
-**No LLM is called without approval.** `.github/workflows/llm-fallback.yml` runs only when the repo owner comments `/approve-llm` (all waiting chains) or `/approve-llm Pasibus, Salad Story` on that issue, or runs it by hand. It sends the source (PDF, images or page text) to Claude (`claude-opus-5-5`, structured JSON output), applies the same validation, reports the token cost and opens a **pull request for review**; it never merges. Requires the repository secret `ANTHROPIC_API_KEY`. Scanned chains get a new `data/manual/<chain>_<date>.csv` (the newest file per chain is used).
-
-Manual options: dispatch **Source refresh** with `force_chains` to re-extract chains, `dry_run` to see what would happen, or `update_baseline` to accept the current state. Locally: `python -m app.source_check`, `python -m app.auto_refresh refresh --changes changes.json --dry-run`.
-
-## Extract macros
-
-Reads `data/sources.csv` and updates `data/macros.csv`. Uses HTTP + HTML/PDF parsing only (never a billable API) and merges into the existing CSV so other restaurants are left untouched.
-
-```bash
-cd src
-python -m app.extract_macros --only "HulThai" "MAX Burgers"
-```
-
-- Merging replaces each extracted chain's rows. A row the chain's new source no longer lists is kept with `outdated=1` instead of being deleted; it flows into SQLite as `food.obsolete` and into both JSON exports as `outdated`. The site hides these by default and shows them under the **Outdated** toggle (both modules). Renamed items show up the same way: the new name is current, the old spelling becomes outdated.
-- `estimated=1` marks rows whose protein/fat are ours, not the chain's: chains in `app.estimates.ESTIMATED_CHAINS` (Pan Precel publishes only kcal + carbs) get them from `app.estimates`. Both JSON exports carry `estimated`; the UI shows a **~ Est.** badge and `~` on those numbers.
-- `Data as of` in `data/sources.csv` is the date the chain published its sheet (or, if the sheet has no date, when we last read it). Update it whenever you re-extract a chain; `scripts/export_static_json.py` writes it to `frontend/public/data/chains.json` for the **Data sources & dates** footer.
-- `--no-merge`: write only rows produced in this run (overwrites unrelated restaurants' rows in the output file).
-- Scanned or typed-in sources (Pasibus, Salad Story, Pan Precel, Pizzatopia) are read from the newest `data/manual/<chain>_<date>.csv`. PDF chains without a parser in `app.macro_extract.pdf_tables` return no rows. The old OpenAI path is gone; the only LLM path is the approved fallback above.
-
-## Deployment
-
-Deployed to Vercel as static files (`vercel.json`):
-
-- Build command: `cd frontend && npm ci && npm run build`
-- Output: `frontend/dist/`
-
-No Python runs in production.
-
-## Development
-
-Optional quality checks (install tools in your venv if missing):
-
-```bash
-ruff check .
-ruff format --check .
-mypy src/
-pytest
-```
-
-## MVP Data Policy
-
-`data/main_database.db` is **intentionally tracked in Git** so the static export can be regenerated from any clone without rebuilding the data pipeline. This is an MVP-stage decision — once the data layer is hosted elsewhere, the file will be re-ignored in `.gitignore`.
-
-If you update the DB, make sure changes are intentional and don't include sensitive information.
-
-## How this was built
-
-I first built the Python core myself: the data model, ingest pipeline, search/sort logic, FastAPI service, CLI flow, and initial search tests. That baseline is preserved at git tag [`mvp-self-snapshot-v1`](https://github.com/ShowzZzie/wroclaw-macro-finder/tree/mvp-self-snapshot-v1).
-
-After the core was working, I used AI coding tools (Claude Code and Cursor) to accelerate frontend implementation, source-specific extraction adapters under `src/app/macro_extract/`, UI polish, deployment wiring, and follow-up refinements. I reviewed, tested, and integrated the generated changes.
-
-## License / status
-
-Early-stage personal project; behaviour and data coverage may change.
+- `data/main_database.db` is tracked on purpose so the exports can be rebuilt from any clone.
+- The Python core (data model, ingest, search, API, CLI) was written by hand; the baseline is tagged [`mvp-self-snapshot-v1`](https://github.com/ShowzZzie/wroclaw-macro-finder/tree/mvp-self-snapshot-v1). Extractors, frontend and automation were built with AI coding agents and reviewed.
+- Personal tool. Data is copied from the chains' public nutrition sheets and can be wrong or stale; the footer shows each source.
