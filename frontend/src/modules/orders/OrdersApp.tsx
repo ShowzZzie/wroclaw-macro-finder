@@ -1,16 +1,56 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ChevronUp, X } from "lucide-react";
+import { ArrowLeft, ChevronUp, Link2, X } from "lucide-react";
+import { toast } from "sonner";
 
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { cn, formatInt } from "@/lib/utils";
 
-import { listOrderRestaurants, suggestOrders } from "./data";
+import { Segmented } from "./controls";
+import { listOrderRestaurants, loadOrderItems, suggestOrders } from "./data";
 import { OrderFilters } from "./OrderFilters";
-import { OrderResults } from "./OrderResults";
-import { DEFAULT_CONSTRAINTS, type MacroBound, type OrderConstraints } from "./solver";
+import { OrderCard, OrderResults } from "./OrderResults";
+import {
+  DEFAULT_CONSTRAINTS,
+  itemId,
+  orderFromItems,
+  type MacroBound,
+  type Order,
+  type OrderConstraints,
+  type OrderItem,
+  type SortMode,
+} from "./solver";
+import { decodeState, encodeState, type SharedOrder } from "./urlState";
+
+const SORT_OPTIONS: ReadonlyArray<{ value: SortMode; label: string }> = [
+  { value: "density", label: "P / kcal" },
+  { value: "fit", label: "Closest" },
+  { value: "protein", label: "Most P" },
+  { value: "kcal", label: "Fewest kcal" },
+  { value: "fats", label: "Least fat" },
+  { value: "carbs", label: "Least carbs" },
+];
+
+async function copyLink(hash: string, what: string) {
+  const url = `${window.location.origin}${window.location.pathname}${hash}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    toast.success(`Link to this ${what} copied`);
+  } catch {
+    toast.error("Couldn't copy. The address bar has the link to this search.");
+  }
+}
+
+/** Resolve a shared order's item ids against the loaded menu. */
+function resolveShared(shared: SharedOrder, items: OrderItem[]): OrderItem[] | null {
+  const menu = new Map(
+    items.filter((i) => i.restaurant_name === shared.restaurant).map((i) => [itemId(i), i]),
+  );
+  const picked = shared.ids.map((id) => menu.get(id));
+  return picked.every(Boolean) ? (picked as OrderItem[]) : null;
+}
 
 const LS_KEY = "wmf-order-constraints";
 
@@ -25,7 +65,12 @@ function loadConstraints(): OrderConstraints {
 }
 
 export default function OrdersApp() {
-  const [constraints, setConstraints] = useState<OrderConstraints>(loadConstraints);
+  // A link's params win over this browser's last search.
+  const [initial] = useState(() => decodeState(window.location.hash));
+  const [constraints, setConstraints] = useState<OrderConstraints>(
+    () => initial?.constraints ?? loadConstraints(),
+  );
+  const [shared, setShared] = useState<SharedOrder | null>(initial?.order ?? null);
   const debounced = useDebouncedValue(constraints, 250);
 
   useEffect(() => {
@@ -34,7 +79,24 @@ export default function OrdersApp() {
     } catch {
       // ignore
     }
-  }, [constraints]);
+    // Keep the address bar a shareable link to this search.
+    const hash = encodeState(constraints, shared);
+    if (window.location.hash !== hash) {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash}`);
+    }
+  }, [constraints, shared]);
+
+  // A link pasted while the page is open.
+  useEffect(() => {
+    const onHash = () => {
+      const next = decodeState(window.location.hash);
+      if (!next) return;
+      setConstraints(next.constraints);
+      setShared(next.order);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   useEffect(() => {
     document.title = "Order Builder · Wroclaw Macro Finder";
@@ -52,6 +114,27 @@ export default function OrdersApp() {
     queryFn: ({ signal }) => listOrderRestaurants(signal),
     staleTime: Infinity,
   });
+
+  const menu = useQuery({
+    queryKey: ["order-items"],
+    queryFn: ({ signal }) => loadOrderItems(signal),
+    staleTime: Infinity,
+    enabled: shared != null,
+  });
+  const sharedItems = useMemo(
+    () => (shared && menu.data ? resolveShared(shared, menu.data) : null),
+    [shared, menu.data],
+  );
+  const sharedOrder = useMemo(
+    () => (sharedItems ? orderFromItems(sharedItems, constraints) : null),
+    [sharedItems, constraints],
+  );
+
+  const shareOrder = (o: Order) =>
+    copyLink(
+      encodeState(constraints, { restaurant: o.restaurant_name, ids: o.items.map(itemId) }),
+      "order",
+    );
 
   const count = orders.data ? orders.data.exact.length + orders.data.close.length : 0;
 
@@ -101,12 +184,65 @@ export default function OrdersApp() {
           {filters}
         </MobileDock>
 
+        {shared ? (
+          <section aria-label="Shared order" className="mb-6 space-y-2">
+            <div className="flex items-center gap-3">
+              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                Shared order
+              </span>
+              <span className="h-[2px] flex-1 bg-border" aria-hidden />
+              <button
+                type="button"
+                onClick={() => setShared(null)}
+                className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-3 w-3" /> Dismiss
+              </button>
+            </div>
+            {sharedOrder ? (
+              <OrderCard order={sharedOrder} rank={null} as="div" onShare={shareOrder} />
+            ) : (
+              <p className="brutal-border bg-card px-4 py-3 text-sm font-semibold">
+                {menu.isLoading
+                  ? "Loading the shared order…"
+                  : "This order's items are no longer on the menu data."}
+              </p>
+            )}
+          </section>
+        ) : null}
+
+        <div className="mb-3 flex items-center gap-2">
+          <span className="shrink-0 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+            Sort
+          </span>
+          <div className="min-w-0 flex-1 overflow-x-auto">
+            <Segmented
+              label="Sort orders by"
+              options={SORT_OPTIONS}
+              value={constraints.sort}
+              onChange={(v) => setConstraints({ ...constraints, sort: v })}
+              className="h-8 min-w-[30rem] bg-card"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => copyLink(encodeState(constraints), "search")}
+            aria-label="Copy link to this search"
+            title="Copy link to this search"
+            className="brutal-border flex h-8 shrink-0 items-center gap-1.5 bg-card px-2.5 text-[11px] font-bold uppercase tracking-wide hover:bg-muted"
+          >
+            <Link2 className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Share</span>
+          </button>
+        </div>
+
         <section className="min-w-0">
           <OrderResults
             result={orders.data}
             isLoading={orders.isLoading}
             isFetching={orders.isFetching}
             error={orders.error as Error | null}
+            onShare={shareOrder}
           />
         </section>
 
