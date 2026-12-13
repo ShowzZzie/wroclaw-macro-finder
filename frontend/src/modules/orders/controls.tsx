@@ -169,7 +169,7 @@ export function Segmented<T extends string | number>({
           className={cn(
             "min-w-0 flex-1 border-r-2 border-border px-2 py-1 text-[10px] font-bold uppercase tracking-wide last:border-r-0",
             value === o.value
-              ? "bg-foreground text-primary"
+              ? "bg-ink text-ink-foreground"
               : "bg-card text-muted-foreground hover:bg-muted",
           )}
         >

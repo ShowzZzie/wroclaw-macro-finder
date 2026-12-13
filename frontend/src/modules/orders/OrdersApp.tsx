@@ -17,6 +17,7 @@ import { OrderCard, OrderResults, type CardActions } from "./OrderResults";
 import { PinsBar } from "./PinsBar";
 import {
   DEFAULT_CONSTRAINTS,
+  NATURAL_DIR,
   itemId,
   itemKey,
   orderFromItems,
@@ -24,6 +25,7 @@ import {
   type Order,
   type OrderConstraints,
   type OrderItem,
+  type SortDir,
   type SortMode,
 } from "./solver";
 import { decodeState, encodeState, type SharedOrder } from "./urlState";
@@ -31,11 +33,30 @@ import { decodeState, encodeState, type SharedOrder } from "./urlState";
 const SORT_OPTIONS: ReadonlyArray<{ value: SortMode; label: string }> = [
   { value: "density", label: "P / kcal" },
   { value: "fit", label: "Closest" },
-  { value: "protein", label: "Most P" },
-  { value: "kcal", label: "Fewest kcal" },
-  { value: "fats", label: "Least fat" },
-  { value: "carbs", label: "Least carbs" },
+  { value: "protein", label: "Protein" },
+  { value: "kcal", label: "Kcal" },
+  { value: "fats", label: "Fat" },
+  { value: "carbs", label: "Carbs" },
 ];
+
+const DIR_OPTIONS: ReadonlyArray<{ value: SortDir; label: string }> = [
+  { value: "desc", label: "↓ High first" },
+  { value: "asc", label: "↑ Low first" },
+];
+
+const SORT_NOUN: Record<SortMode, string> = {
+  density: "protein per kcal",
+  fit: "",
+  protein: "protein",
+  kcal: "kcal",
+  fats: "fat",
+  carbs: "carbs",
+};
+
+function sortCaption(sort: SortMode, dir: SortDir): string {
+  if (sort === "fit") return "Closest to your targets first";
+  return `${dir === "desc" ? "Most" : "Least"} ${SORT_NOUN[sort]} first`;
+}
 
 async function copyLink(hash: string, what: string) {
   const url = `${window.location.origin}${window.location.pathname}${hash}`;
@@ -61,7 +82,13 @@ const LS_KEY = "wmf-order-constraints";
 function loadConstraints(): OrderConstraints {
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) return { ...DEFAULT_CONSTRAINTS, ...(JSON.parse(raw) as Partial<OrderConstraints>) };
+    if (raw) {
+      const saved = JSON.parse(raw) as Partial<OrderConstraints>;
+      const c = { ...DEFAULT_CONSTRAINTS, ...saved };
+      // Saved before sort directions existed: "kcal" etc. meant lowest first.
+      if (!saved.sortDir) c.sortDir = NATURAL_DIR[c.sort];
+      return c;
+    }
   } catch {
     // ignore
   }
@@ -275,7 +302,7 @@ export default function OrdersApp() {
 
         <PinsBar values={constraints} onChange={setConstraints} items={menu.data ?? []} />
 
-        <div className="mb-3 flex items-center gap-2">
+        <div className="mb-1.5 flex flex-wrap items-center gap-2">
           <span className="shrink-0 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
             Sort
           </span>
@@ -284,10 +311,33 @@ export default function OrdersApp() {
               label="Sort orders by"
               options={SORT_OPTIONS}
               value={constraints.sort}
-              onChange={(v) => setConstraints({ ...constraints, sort: v })}
-              className="h-8 min-w-[30rem] bg-card"
+              onChange={(v) =>
+                setConstraints({
+                  ...constraints,
+                  sort: v,
+                  // Re-picking the active metric flips it; a new one starts
+                  // in its natural direction (more protein, less of the rest).
+                  sortDir:
+                    v === constraints.sort
+                      ? constraints.sortDir === "desc"
+                        ? "asc"
+                        : "desc"
+                      : NATURAL_DIR[v],
+                })
+              }
+              className="h-8 min-w-[24rem] bg-card"
             />
           </div>
+          <Segmented
+            label="Sort direction"
+            options={DIR_OPTIONS}
+            value={constraints.sort === "fit" ? ("asc" as SortDir) : constraints.sortDir}
+            onChange={(v) => setConstraints({ ...constraints, sortDir: v })}
+            className={cn(
+              "h-8 w-52 shrink-0 bg-card",
+              constraints.sort === "fit" && "pointer-events-none opacity-40",
+            )}
+          />
           <button
             type="button"
             onClick={() => copyLink(encodeState(constraints), "search")}
@@ -299,6 +349,9 @@ export default function OrdersApp() {
             <span className="hidden sm:inline">Share</span>
           </button>
         </div>
+        <p className="mb-3 text-xs text-muted-foreground">
+          {sortCaption(constraints.sort, constraints.sortDir)}
+        </p>
 
         <section className="min-w-0">
           <OrderResults
@@ -308,6 +361,7 @@ export default function OrdersApp() {
             error={orders.error as Error | null}
             onShare={shareOrder}
             actions={actions}
+            sort={{ mode: constraints.sort, dir: constraints.sortDir }}
           />
         </section>
 
@@ -354,15 +408,15 @@ function MobileDock({
           className={cn(
             "md:hidden",
             "fixed inset-x-0 bottom-0 z-40 flex w-full items-center gap-2.5",
-            "border-t-[3px] border-border bg-foreground px-4 py-3",
-            "pb-[calc(env(safe-area-inset-bottom)+0.75rem)] text-primary",
+            "border-t-[3px] border-border bg-ink px-4 py-3",
+            "pb-[calc(env(safe-area-inset-bottom)+0.75rem)] text-ink-foreground",
             "shadow-[0_-4px_0_0_hsl(var(--accent))]",
           )}
         >
           <ChevronUp className="h-5 w-5 shrink-0" />
           <span className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate text-left">
             <span className="text-[11px] font-bold uppercase tracking-[0.18em]">Targets</span>
-            <span className="truncate font-mono text-xs font-semibold text-primary/70" aria-hidden>
+            <span className="truncate font-mono text-xs font-semibold text-ink-foreground/70" aria-hidden>
               {summary}
             </span>
           </span>
@@ -398,7 +452,7 @@ function MobileDock({
         <div className="sticky bottom-0 z-10 border-t-[3px] border-border bg-card px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
           <button
             onClick={() => setOpen(false)}
-            className="brutal-border w-full bg-foreground py-3.5 text-sm font-bold uppercase tracking-[0.18em] text-primary shadow-[4px_4px_0_hsl(var(--accent))]"
+            className="brutal-border w-full bg-ink py-3.5 text-sm font-bold uppercase tracking-[0.18em] text-ink-foreground shadow-[4px_4px_0_hsl(var(--accent))]"
           >
             {loading ? "Building…" : `Show ${formatInt(count)} orders`}
           </button>

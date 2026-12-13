@@ -110,11 +110,11 @@ function Chip({ k, tone, onRemove }: { k: string; tone: "pin" | "ban"; onRemove:
     <button
       type="button"
       onClick={onRemove}
-      title={tone === "pin" ? "Unpin" : "Allow again (all sizes)"}
+      title={`${name} · ${restaurant}: ${tone === "pin" ? "unpin" : "allow again (all sizes)"}`}
       className={cn(
         "flex max-w-full items-center gap-1.5 border-2 border-border py-0.5 pl-2 pr-1.5 text-xs font-semibold",
         tone === "pin"
-          ? "bg-foreground text-primary hover:opacity-90"
+          ? "bg-ink text-ink-foreground hover:opacity-90"
           : "border-dashed bg-card text-muted-foreground line-through hover:bg-muted",
       )}
     >

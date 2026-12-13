@@ -32,6 +32,17 @@ export type BoundMode = "off" | "min" | "max" | "range";
 
 /** How results are ordered within each tier. */
 export type SortMode = "density" | "fit" | "protein" | "kcal" | "fats" | "carbs";
+export type SortDir = "asc" | "desc";
+
+/** The direction a metric starts in when picked: more protein, less of the rest. */
+export const NATURAL_DIR: Record<SortMode, SortDir> = {
+  density: "desc",
+  fit: "asc",
+  protein: "desc",
+  kcal: "asc",
+  fats: "asc",
+  carbs: "asc",
+};
 
 export const SORT_MODES: readonly SortMode[] = [
   "density",
@@ -61,6 +72,8 @@ export interface OrderConstraints {
   /** Allow the same item twice (only items that come in a single size). */
   allowDoubles: boolean;
   sort: SortMode;
+  /** "desc" = highest first. Ignored for "fit" (closest is always first). */
+  sortDir: SortDir;
   includeDrinks: boolean;
   includeSauces: boolean;
   /** Also build orders from items dropped from the chain's current source. */
@@ -92,6 +105,7 @@ export const DEFAULT_CONSTRAINTS: OrderConstraints = {
   maxItems: 3,
   allowDoubles: true,
   sort: "density",
+  sortDir: "desc",
   includeDrinks: false,
   includeSauces: false,
   includeOutdated: false,
@@ -249,16 +263,13 @@ function shortlist(
   c: OrderConstraints,
   pinned: ReadonlySet<string>,
 ): OrderItem[] {
-  const score = (f: OrderItem): number => {
-    switch (c.sort) {
-      case "fats":
-        return -f.fats / f.kcal;
-      case "carbs":
-        return -f.carbs / f.kcal;
-      default:
-        return f.protein / f.kcal;
-    }
-  };
+  // Per-kcal share of the sorted macro, in the sorted direction; kcal and
+  // "closest" sorts fall back to protein density.
+  const dir = (c.sortDir ?? NATURAL_DIR[c.sort]) === "desc" ? 1 : -1;
+  const macro: MacroKey =
+    c.sort === "fats" || c.sort === "carbs" || c.sort === "protein" ? c.sort : "protein";
+  const sign = c.sort === "fats" || c.sort === "carbs" || c.sort === "protein" ? dir : 1;
+  const score = (f: OrderItem): number => (sign * f[macro]) / f.kcal;
   const bucketOf = (f: OrderItem): keyof typeof SHORTLIST =>
     f.category === "drink"
       ? "drink"
@@ -299,17 +310,21 @@ interface Candidate {
 type Ranker = (a: Candidate, b: Candidate) => number;
 
 /** Primary key per sort mode; ties fall back to fewer items, fit, density. */
-function makeRanker(sort: SortMode): Ranker {
-  const primary: (a: Candidate, b: Candidate) => number = {
-    density: (a: Candidate, b: Candidate) => b.p100 - a.p100,
-    // Coarse buckets: 698 vs 700 kcal is a tie, so a 2 kcal jalapeño
-    // padding an order towards the centre never beats the cleaner order.
-    fit: (a: Candidate, b: Candidate) => Math.round(a.fit * 20) - Math.round(b.fit * 20),
-    protein: (a: Candidate, b: Candidate) => b.totals.protein - a.totals.protein,
-    kcal: (a: Candidate, b: Candidate) => a.totals.kcal - b.totals.kcal,
-    fats: (a: Candidate, b: Candidate) => a.totals.fats - b.totals.fats,
-    carbs: (a: Candidate, b: Candidate) => a.totals.carbs - b.totals.carbs,
-  }[sort];
+function makeRanker(sort: SortMode, dir: SortDir): Ranker {
+  const value: Record<Exclude<SortMode, "fit">, (x: Candidate) => number> = {
+    density: (x) => x.p100,
+    protein: (x) => x.totals.protein,
+    kcal: (x) => x.totals.kcal,
+    fats: (x) => x.totals.fats,
+    carbs: (x) => x.totals.carbs,
+  };
+  const sign = dir === "desc" ? -1 : 1;
+  const primary: (a: Candidate, b: Candidate) => number =
+    sort === "fit"
+      ? // Coarse buckets: 698 vs 700 kcal is a tie, so a 2 kcal jalapeño
+        // padding an order towards the centre never beats the cleaner order.
+        (a, b) => Math.round(a.fit * 20) - Math.round(b.fit * 20)
+      : (a, b) => sign * (value[sort](a) - value[sort](b));
   return (a, b) =>
     primary(a, b) ||
     a.picked.length - b.picked.length ||
@@ -330,7 +345,8 @@ function insertCapped(arr: Candidate[], cand: Candidate, cap: number, rank: Rank
 /* ── Solver ─────────────────────────────────────────────────── */
 
 export function solveOrders(foods: readonly OrderItem[], c: OrderConstraints): SolveResult {
-  const rank = makeRanker(c.sort ?? "density");
+  const sort = c.sort ?? "density";
+  const rank = makeRanker(sort, c.sortDir ?? NATURAL_DIR[sort]);
   const infeasible = infeasibilityReason(c);
   if (infeasible) {
     return { exact: [], close: [], scanned: 0, infeasibleReason: infeasible };

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_CONSTRAINTS,
+  NATURAL_DIR,
   infeasibilityReason,
   orderFromItems,
   solveOrders,
@@ -271,13 +272,21 @@ describe("solveOrders", () => {
       perAnchor: 100,
       limit: 1000,
     });
-    const by = (sort: OrderConstraints["sort"]) => solveOrders(FOODS, { ...base, sort }).exact;
+    const by = (sort: OrderConstraints["sort"], sortDir = NATURAL_DIR[sort]) =>
+      solveOrders(FOODS, { ...base, sort, sortDir }).exact;
     const kc = by("kcal").map((o) => o.totals.kcal);
     expect(kc).toEqual([...kc].sort((a, b) => a - b));
     const pr = by("protein").map((o) => o.totals.protein);
     expect(pr).toEqual([...pr].sort((a, b) => b - a));
     const fa = by("fats").map((o) => o.totals.fats);
     expect(fa).toEqual([...fa].sort((a, b) => a - b));
+    // Any metric either way round.
+    const faDesc = by("fats", "desc").map((o) => o.totals.fats);
+    expect(faDesc).toEqual([...faDesc].sort((a, b) => b - a));
+    const caDesc = by("carbs", "desc").map((o) => o.totals.carbs);
+    expect(caDesc).toEqual([...caDesc].sort((a, b) => b - a));
+    const prAsc = by("protein", "asc").map((o) => o.totals.protein);
+    expect(prAsc).toEqual([...prAsc].sort((a, b) => a - b));
     // Closest to goal: the 600 kcal centre of 300–900 wins.
     const fit = by("fit");
     const dist = fit.map((o) => Math.abs(o.totals.kcal - 600));
