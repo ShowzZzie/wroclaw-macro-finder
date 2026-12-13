@@ -1,0 +1,162 @@
+{
+  "Burger King": {
+    "name": "Burger King",
+    "url": "https://cdn.sanity.io/files/czqk28jt/staging_bk_pl/e105d986ec3190ff7df434fda93c1dd29aa4b211.pdf",
+    "status": 200,
+    "error": null,
+    "content_type": "application/pdf",
+    "sha256": "3dbb4f5424b492759037b837b6641365351974a9b3e527c0f4901cdabb05b9e6",
+    "discovered_url": "https://cdn.sanity.io/files/czqk28jt/staging_bk_pl/e105d986ec3190ff7df434fda93c1dd29aa4b211.pdf",
+    "discovery_error": null
+  },
+  "HulThai": {
+    "name": "HulThai",
+    "url": "https://hulthai.pl/sklad-i-alergeny/",
+    "status": 200,
+    "error": null,
+    "content_type": "text/html",
+    "sha256": "0b72104a6cdb835b8dcb05c1b8db1805a99117f4e44703f47cfca31879aa7942",
+    "discovered_url": null,
+    "discovery_error": null
+  },
+  "KFC": {
+    "name": "KFC",
+    "url": "https://amrestcdn.azureedge.net/kfc-web-ordering/KFC/TOU/KFC_wartosci_odzywcze_23_11_2026.pdf",
+    "status": 200,
+    "error": null,
+    "content_type": "application/pdf",
+    "sha256": "ea005eb7e2699f908348407c173887980c05cec98152278df070a1618f1b5099",
+    "discovered_url": "https://amrestcdn.azureedge.net/kfc-web-ordering/KFC/TOU/KFC_wartosci_odzywcze_23_11_2026.pdf",
+    "discovery_error": null
+  },
+  "LUCA": {
+    "name": "LUCA",
+    "url": "https://lucabakery.pl/products",
+    "status": 200,
+    "error": null,
+    "content_type": "text/html",
+    "sha256": "e18ab5c66f0ab56fd3046cdc32c65996e10452abca79b0326fc150c2ba86dc74",
+    "discovered_url": null,
+    "discovery_error": null
+  },
+  "MAX Burgers": {
+    "name": "MAX Burgers",
+    "url": "https://www.maxpremiumburgers.pl/jedzenie/wartosci-odzywcze/",
+    "status": 200,
+    "error": null,
+    "content_type": "text/html",
+    "sha256": "8d284bec0c23832799589d93968b2c937076d2a1d86f9ac770bc101682d6a0e8",
+    "discovered_url": null,
+    "discovery_error": null
+  },
+  "McDonald's": {
+    "name": "McDonald's",
+    "url": "https://cdn.mcdonalds.pl/uploads/20261208162018/352978-tabela-wo-8-11-2023-mop.pdf?openOutsideMcd=true",
+    "status": 200,
+    "error": null,
+    "content_type": "application/pdf",
+    "sha256": "586569282d76e307dcb3fc6e70909236f9c01a794021aa828d51118f22359190",
+    "discovered_url": "https://cdn.mcdonalds.pl/uploads/20261208162018/352978-tabela-wo-8-11-2023-mop.pdf?openOutsideMcd=true",
+    "discovery_error": null
+  },
+  "Pan Precel": {
+    "name": "Pan Precel",
+    "url": "https://panprecel.pl/faq/",
+    "status": 200,
+    "error": null,
+    "content_type": "text/html",
+    "sha256": "a3a372ec0fbee4fd859993a751747258e32e69acb78c6f1906f07d1fc8577a66",
+    "discovered_url": null,
+    "discovery_error": null
+  },
+  "Pasibus": {
+    "name": "Pasibus",
+    "url": "https://pasibus.pl/wp-content/uploads/2026/11/PASIBUS_ALERGENY_WROCLAW.pdf",
+    "status": 200,
+    "error": null,
+    "content_type": "application/pdf",
+    "sha256": "700d2b640db3b834bb84859eaa6741ffa90a3ed6e564d6257bde005352899747",
+    "discovered_url": "https://pasibus.pl/wp-content/uploads/2026/11/PASIBUS_ALERGENY_WROCLAW.pdf",
+    "discovery_error": null
+  },
+  "Pizza Hut": {
+    "name": "Pizza Hut",
+    "url": "https://amrestcdn.azureedge.net/ph-web-ordering/Pizza_Hut_PL/2026/blackfriday/ZDJ%C4%98CIA%20PRODUKTOWE/WWW/PH%20ALERGENY_WARTOSCI%20OD%C5%BBYWCZE%20CORE%202026_03.111.pdf",
+    "status": 200,
+    "error": null,
+    "content_type": "application/pdf",
+    "sha256": "4a1df8e8ddf697d81cc5c539d5ebe56c13758524f82928c1f93a4e6f4596498c",
+    "discovered_url": "https://amrestcdn.azureedge.net/ph-web-ordering/Pizza_Hut_PL/2026/blackfriday/ZDJ%C4%98CIA%20PRODUKTOWE/WWW/PH%20ALERGENY_WARTOSCI%20OD%C5%BBYWCZE%20CORE%202026_03.111.pdf",
+    "discovery_error": null
+  },
+  "Popeye's": {
+    "name": "Popeye's",
+    "url": "https://cdn.sanity.io/files/czqk28jt/staging_plk_pl/3237a805f3d34a0a2c20bd4805dfa8ea52ae905f.pdf",
+    "status": 200,
+    "error": null,
+    "content_type": "application/pdf",
+    "sha256": "0a660bd372a53c097ddb35bd37dd832caf26556cc817f5e2c1ffd70600ae19ac",
+    "discovered_url": "https://cdn.sanity.io/files/czqk28jt/staging_plk_pl/3237a805f3d34a0a2c20bd4805dfa8ea52ae905f.pdf",
+    "discovery_error": null
+  },
+  "Salad Story": {
+    "name": "Salad Story",
+    "url": "https://cs.cdn-upm.com/themes/56dd4e07-6f04-11e8-8513-525400841de1/assets-396/Alergeny%20i%20Wartosci%20JESIEN_26_strona_apka.pdf",
+    "status": 200,
+    "error": null,
+    "content_type": "application/pdf",
+    "sha256": "8c022432e3a57f660caf11850cee259387f4b94f5a0c8f123b38fc1998f41708",
+    "discovered_url": "https://cs.cdn-upm.com/themes/56dd4e07-6f04-11e8-8513-525400841de1/assets-396/Alergeny i Wartosci JESIEN_26_strona_apka.pdf",
+    "discovery_error": null
+  },
+  "Shrimp House": {
+    "name": "Shrimp House",
+    "url": "https://shrimp-house.pl/alergeny",
+    "status": 200,
+    "error": null,
+    "content_type": "text/html",
+    "sha256": "dd7e9f07ed8e5e24d67b383951acb269b983d77df4ee31835360cc7f7c3b4bf0",
+    "discovered_url": null,
+    "discovery_error": null
+  },
+  "Subway": {
+    "name": "Subway",
+    "url": "https://mysubway.sk/pdf/pl/nutrition.pdf",
+    "status": 200,
+    "error": null,
+    "content_type": "application/pdf",
+    "sha256": "02293df213c37c7123ec19ba98a242d630f1d5a7c3e3c04edaa3338e1f00550e",
+    "discovered_url": null,
+    "discovery_error": null
+  },
+  "Sushi Corner": {
+    "name": "Sushi Corner",
+    "url": "https://sushicorner.pl/wp-content/uploads/sites/7/2025/01/makro-05_01_2024.pdf",
+    "status": 200,
+    "error": null,
+    "content_type": "application/pdf",
+    "sha256": "712877be8b7b5e00d117ce8b3773053997db8333bbbbb423f4458ec68cca4628",
+    "discovered_url": "https://sushicorner.pl/wp-content/uploads/sites/7/2025/01/makro-05_01_2024.pdf",
+    "discovery_error": null
+  },
+  "Taco Bell": {
+    "name": "Taco Bell",
+    "url": "https://sawepecomcdn.blob.core.windows.net/tb-web-ordering/TOU/Alergens_WEB/warto%C5%9Bciod%C5%BCywcze.pdf",
+    "status": 200,
+    "error": null,
+    "content_type": "application/pdf",
+    "sha256": "7d54209495e0c4c1a0b7854baab1927f6b4088354d22ec18da071fc0bdd85fe4",
+    "discovered_url": "https://sawepecomcdn.blob.core.windows.net/tb-web-ordering/TOU/Alergens_WEB/warto%C5%9Bciod%C5%BCywcze.pdf",
+    "discovery_error": null
+  },
+  "Wrap Me!": {
+    "name": "Wrap Me!",
+    "url": "https://cs.cdn-upm.com/themes/ee2ff89e-20e6-11ea-915e-525400080321/assets-230/EMISJA%20A3%20Alergeny%20i%20Warto%C5%9Bci%20Wrapme%20Kebab.pdf",
+    "status": 404,
+    "error": null,
+    "content_type": "text/html",
+    "sha256": null,
+    "discovered_url": null,
+    "discovery_error": null
+  }
+}
