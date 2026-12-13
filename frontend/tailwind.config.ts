@@ -41,6 +41,22 @@ const config: Config = {
           DEFAULT: "hsl(var(--ink))",
           foreground: "hsl(var(--ink-foreground))",
         },
+        rank: {
+          DEFAULT: "hsl(var(--rank))",
+          foreground: "hsl(var(--rank-foreground))",
+        },
+        tile: {
+          kcal: "hsl(var(--tile-kcal))",
+          "kcal-fg": "hsl(var(--tile-kcal-foreground))",
+          protein: "hsl(var(--tile-protein))",
+          "protein-fg": "hsl(var(--tile-protein-foreground))",
+          fats: "hsl(var(--tile-fats))",
+          "fats-fg": "hsl(var(--tile-fats-foreground))",
+          carbs: "hsl(var(--tile-carbs))",
+          "carbs-fg": "hsl(var(--tile-carbs-foreground))",
+          score: "hsl(var(--tile-score))",
+          "score-fg": "hsl(var(--tile-score-foreground))",
+        },
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",

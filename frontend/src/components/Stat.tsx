@@ -9,12 +9,11 @@ const tile = cva(
   {
     variants: {
       tone: {
-        neutral: "bg-red-50 dark:bg-rose-500/10",
-        protein: "bg-primary dark:bg-primary/15",
-        fats: "bg-amber-100 dark:bg-amber-500/10",
-        carbs: "bg-sky-100 dark:bg-sky-500/10",
-        primary:
-          "bg-foreground text-primary dark:bg-primary/15",
+        neutral: "bg-tile-kcal",
+        protein: "bg-tile-protein",
+        fats: "bg-tile-fats",
+        carbs: "bg-tile-carbs",
+        primary: "bg-tile-score text-tile-score-fg",
       },
       size: {
         md: "min-w-0 flex-1 py-1.5 md:flex-none md:w-[68px] md:py-2",
@@ -36,11 +35,11 @@ const valueText = cva("font-mono font-bold leading-none tabular-nums", {
 });
 
 const valueColor = {
-  neutral: "text-rose-600 dark:text-rose-400",
-  protein: "text-foreground dark:text-primary",
-  fats: "text-amber-700 dark:text-amber-300",
-  carbs: "text-sky-700 dark:text-sky-300",
-  primary: "text-primary",
+  neutral: "text-tile-kcal-fg",
+  protein: "text-tile-protein-fg",
+  fats: "text-tile-fats-fg",
+  carbs: "text-tile-carbs-fg",
+  primary: "text-tile-score-fg",
 };
 
 interface StatProps extends VariantProps<typeof tile> {
@@ -80,7 +79,7 @@ export function Stat({
       <span className={cn("flex items-baseline gap-0.5", valueColor[toneKey])}>
         <span className={valueText({ size })}>{value}</span>
         {unit ? (
-          <span className="text-[9px] font-bold opacity-70">{unit}</span>
+          <span className="text-[9px] font-bold opacity-70 dark:opacity-90">{unit}</span>
         ) : null}
       </span>
       <span

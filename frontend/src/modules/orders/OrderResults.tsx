@@ -233,7 +233,7 @@ export function OrderCard({
     <Tag className={cn("brutal-border brutal-shadow-hover bg-card", close && "border-dashed")}>
       <div className="flex flex-col md:flex-row md:items-stretch">
         {rank != null ? (
-          <div className="hidden w-12 shrink-0 items-center justify-center border-r border-border bg-foreground font-mono text-lg font-bold text-primary dark:bg-primary/15 md:flex">
+          <div className="hidden w-12 shrink-0 items-center justify-center border-r border-border bg-rank font-mono text-lg font-bold text-rank-foreground md:flex">
             {String(rank).padStart(2, "0")}
           </div>
         ) : null}
