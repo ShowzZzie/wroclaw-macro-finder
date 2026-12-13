@@ -86,6 +86,8 @@ export async function listOrderRestaurants(signal?: AbortSignal): Promise<string
 
 let worker: Worker | null = null;
 let nextId = 1;
+/** Rejecters of requests in flight on the current worker. */
+const inFlight = new Map<number, (err: Error) => void>();
 
 async function getWorker(signal?: AbortSignal): Promise<Worker> {
   if (worker) return worker;
@@ -100,6 +102,9 @@ async function getWorker(signal?: AbortSignal): Promise<Worker> {
 function resetWorker() {
   worker?.terminate();
   worker = null;
+  // Other requests on that worker would never answer: fail them so callers retry.
+  for (const reject of inFlight.values()) reject(new Error("Solver restarted"));
+  inFlight.clear();
 }
 
 export async function suggestOrders(
@@ -121,11 +126,16 @@ export async function suggestOrders(
       reject(new DOMException("Aborted", "AbortError"));
     };
     const cleanup = () => {
+      inFlight.delete(id);
       w.removeEventListener("message", onMessage);
       signal?.removeEventListener("abort", onAbort);
     };
     w.addEventListener("message", onMessage);
     signal?.addEventListener("abort", onAbort);
+    inFlight.set(id, (err) => {
+      cleanup();
+      reject(err);
+    });
     w.postMessage({ type: "solve", id, constraints } satisfies WorkerRequest);
   });
 }

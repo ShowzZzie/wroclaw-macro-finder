@@ -161,6 +161,19 @@ export default function OrdersApp() {
         },
       });
     },
+    swapConstraints: (o, replace) => {
+      const gone = new Set(replace.map(itemKey));
+      return {
+        ...constraints,
+        restaurant: o.restaurant_name,
+        pinned: [...new Set(o.items.map(itemKey).filter((k) => !gone.has(k)))],
+        banned: [...new Set([...constraints.banned, ...gone])],
+        bannedRestaurants: [],
+        allowClose: true,
+        limit: 10,
+        perAnchor: 2,
+      };
+    },
     onBanRestaurant: (r) => {
       setConstraints((c) => ({
         ...c,

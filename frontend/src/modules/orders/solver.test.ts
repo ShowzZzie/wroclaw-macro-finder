@@ -333,4 +333,13 @@ describe("solveOrders", () => {
     expect(noB.length).toBeGreaterThan(0);
     expect(noB.some((o) => o.restaurant_name === "B")).toBe(false);
   });
+
+  it("never pads an order with negligible items", () => {
+    const foods = [...FOODS, item("B", "Jalapenos", 2, 0, { category: "side" })];
+    const r = solveOrders(
+      foods,
+      C({ kcal: { min: 0, max: 2000 }, protein: { mode: "off", min: 0, max: 0 }, perAnchor: 100, limit: 1000 }),
+    );
+    expect([...r.exact, ...r.close].some((o) => o.items.some((i) => i.food_name === "Jalapenos"))).toBe(false);
+  });
 });
