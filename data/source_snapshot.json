@@ -45,7 +45,7 @@
     "status": 200,
     "error": null,
     "content_type": "text/html",
-    "sha256": "e18ab5c66f0ab56fd3046cdc32c65996e10452abca79b0326fc150c2ba86dc74",
+    "sha256": "ee4044956462607c499f91236a3ed854c70eb11815865ebcea7343c85bc6c867",
     "discovered_url": null,
     "discovery_error": null
   },
@@ -55,7 +55,7 @@
     "status": 200,
     "error": null,
     "content_type": "text/html",
-    "sha256": "8d284bec0c23832799589d93968b2c937076d2a1d86f9ac770bc101682d6a0e8",
+    "sha256": "caad3e8f106449f8c1ee7670f1380242b676b47d9a7c7880a69742bec8442e83",
     "discovered_url": null,
     "discovery_error": null
   },
